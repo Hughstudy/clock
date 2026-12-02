@@ -1,3 +1,5 @@
+import { setPickerMinutes, applyPickerMinutes } from './focus-duration-actions.mjs'
+
 /** Production Chromium checks use real browser routing for mouse, keyboard and
  * emulated touch. Each run starts with its own storage and a real clock. */
 export async function checkDurationRuler(browser, url, check) {
@@ -11,8 +13,8 @@ export async function checkDurationRuler(browser, url, check) {
     await page.goto(url)
     const primary = page.locator('.fp-primary button'), picker = page.getByRole('dialog', { name: '调专注时长' })
     const trigger = page.getByRole('button', { name: /^调整专注时长/ })
-    const value = page.getByRole('textbox', { name: '专注分钟数' })
-    const ruler = page.getByRole('slider', { name: '时长刻度尺' })
+    const ruler = page.getByRole('slider', { name: /^(专注)?时长刻度尺$/ })
+    const value = () => ruler.getAttribute('aria-valuenow')
     const digits = page.locator('.fp-digits')
     const offset = () => ruler.evaluate(element => element.scrollLeft)
     const settled = async () => { let last = -1; for (let i = 0; i < 40; i++) { const now = await offset(); if (now === last) return now; last = now; await page.waitForTimeout(80) } return last }
@@ -34,7 +36,7 @@ export async function checkDurationRuler(browser, url, check) {
     await trigger.click()
     await picker.waitFor()
     await page.waitForFunction(() => document.querySelector('[role=slider]')?.scrollLeft > 0)
-    check('The ruler opens on the current length', await offset() === 240 && await value.inputValue() === '25')
+    check('The ruler opens on the current length', await offset() === 240 && await value() === '25')
     const rect = await ruler.boundingBox()
     const center = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
 
@@ -44,69 +46,62 @@ export async function checkDurationRuler(browser, url, check) {
     for (let x = center.x; x >= center.x - 150; x -= 10) { await touch('touchMove', x); await page.waitForTimeout(16) }
     await touch('touchEnd')
     const swiped = await settled()
-    check('A touch swipe moves the length and snaps to a whole minute', swiped > 240 && swiped % 10 === 0 && await value.inputValue() === String(swiped / 10 + 1))
+    check('A touch swipe moves the length and snaps to a whole minute', swiped > 240 && swiped % 10 === 0 && await value() === String(swiped / 10 + 1))
     check('The large time follows the ruler', (await digits.innerText()).startsWith(String(swiped / 10 + 1).padStart(2, '0')) && !await session())
 
-    await value.fill('25')
+    await setPickerMinutes(picker, 25)
     await page.mouse.click(center.x + 50, center.y)
     await settled()
-    check('A click on a tick moves straight to it', await value.inputValue() === '30')
+    check('A click on a tick moves straight to it', await value() === '30')
     await page.mouse.move(center.x, center.y)
     await page.mouse.down()
     await page.mouse.move(center.x - 100, center.y, { steps: 5 })
     await page.mouse.up()
     await settled()
-    check('A mouse drag moves the ruler without counting as a click', await value.inputValue() === '40')
+    check('A mouse drag moves the ruler without counting as a click', await value() === '40')
     await page.mouse.wheel(0, 100)
     await settled()
-    check('A mouse wheel steps one minute', await value.inputValue() === '41')
+    check('A mouse wheel steps one minute', await value() === '41')
 
     await ruler.focus()
     await page.keyboard.press('ArrowRight')
-    check('An arrow key steps one minute', await value.inputValue() === '42' && await offset() === 410)
+    check('An arrow key steps one minute', await value() === '42' && await offset() === 410)
     await page.keyboard.press('PageDown')
-    check('Page keys step five minutes', await value.inputValue() === '37')
+    check('Page keys step five minutes', await value() === '37')
     await page.keyboard.press('Home')
-    check('Home goes to the minimum', await value.inputValue() === '1' && await offset() === 0)
+    check('Home goes to the minimum', await value() === '1' && await offset() === 0)
     await page.keyboard.press('ArrowLeft')
-    check('The minimum holds', await value.inputValue() === '1')
+    check('The minimum holds', await value() === '1')
     await page.keyboard.press('End')
-    check('End goes to the maximum', await value.inputValue() === '120' && await offset() === 1190)
+    check('End goes to the maximum', await value() === '120' && await offset() === 1190)
     await page.keyboard.press('ArrowRight')
-    check('The maximum holds', await value.inputValue() === '120')
+    check('The maximum holds', await value() === '120')
     await page.keyboard.press('ArrowLeft')
-    check('Turning back from the limit responds at once', await value.inputValue() === '119')
+    check('Turning back from the limit responds at once', await value() === '119')
 
-    await value.fill('90')
-    await page.waitForTimeout(100)
-    check('Typed minutes move the ruler', await offset() === 890 && await value.inputValue() === '90')
-    await value.fill('200')
-    await page.waitForTimeout(100)
-    check('An invalid entry leaves the ruler alone and blocks applying', await offset() === 890 && await value.inputValue() === '200' && await picker.getByRole('button', { name: '用这个时长' }).isDisabled())
-    await value.fill('')
-    await page.waitForTimeout(100)
-    check('An empty entry stays editable', await value.inputValue() === '' && await offset() === 890)
-
-    await picker.getByRole('button', { name: '取消', exact: true }).click()
-    check('Cancel restores the original 25-minute preparation', await digits.innerText() === '25:00' && !await session())
+    check('Preparation uses only the ruler and confirmation, without repeated minute input or instruction text',
+      !await picker.locator('#custom-minutes').count() && !await picker.locator('.duration-ruler__footer, .duration-ruler .fp-hint').count())
+    await page.keyboard.press('Escape')
+    await picker.waitFor({ state: 'hidden' })
+    check('Escape restores the original 25-minute preparation', await digits.innerText() === '25:00' && !await session())
 
     await trigger.focus()
     await page.keyboard.press('Enter')
     await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'slider')
     await page.keyboard.press('ArrowRight')
-    await picker.getByRole('button', { name: '用这个时长' }).click()
+    await applyPickerMinutes(picker)
     check('Keyboard selection prepares 26 minutes without starting', await digits.innerText() === '26:00' && !await session())
     await trigger.click()
     await page.waitForFunction(() => document.querySelector('[role=slider]')?.scrollLeft === 250)
-    check('Reopening shows the chosen length', await value.inputValue() === '26')
+    check('Reopening shows the chosen length', await value() === '26')
 
     await page.setViewportSize({ width: 320, height: 568 })
     await page.waitForTimeout(200)
-    const small = await picker.getByRole('button', { name: '用这个时长' }).boundingBox(), nav = await page.locator('.tab-bar').boundingBox()
-    check('A resize keeps the length and the apply button clear of navigation', await offset() === 250 && await value.inputValue() === '26' && small.y + small.height <= nav.y)
+    const small = await picker.getByRole('button', { name: '完成时长调整', exact: true }).boundingBox(), nav = await page.locator('.tab-bar').boundingBox()
+    check('A resize keeps the length and the apply button clear of navigation', await offset() === 250 && await value() === '26' && small.y + small.height <= nav.y)
     await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
     await page.waitForTimeout(250)
-    check('Enlarged text keeps the same length, with no sideways page scroll', await value.inputValue() === '26' && await offset() === 250
+    check('Enlarged text keeps the same length, with no sideways page scroll', await value() === '26' && await offset() === 250
       && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await page.evaluate(() => { document.documentElement.style.fontSize = '' })
     await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -125,7 +120,7 @@ export async function checkDurationRuler(browser, url, check) {
         const button = apply.getBoundingClientRect(), hit = document.elementFromPoint(button.x + button.width / 2, button.y + button.height / 2)
         return hit === apply || apply.contains(hit) ? 'ok' : 'apply is covered'
       })
-      check(`At ${size.width}x${size.height} the ruler leaves the time visible and its apply button reachable`, placed === 'ok' && await value.inputValue() === '26')
+      check(`At ${size.width}x${size.height} the ruler leaves the time visible and its apply button reachable`, placed === 'ok' && await value() === '26')
     }
     await page.setViewportSize({ width: 375, height: 812 })
     await page.waitForTimeout(200)

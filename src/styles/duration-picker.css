@@ -34,3 +34,12 @@
 .home .duration-ruler__footer button { margin-inline-start: auto; }
 .home .duration-ruler__footer input { inline-size: 4rem; min-block-size: 44px; font: inherit; font-size: max(1rem,16px);
   border: 1px solid var(--cream-line); border-radius: 12px; text-align: center; background: var(--paper); color: var(--ink); }
+.home .duration-ruler--compact { grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 8px; }
+.home .duration-ruler--compact .duration-ruler__frame { min-inline-size: 0; }
+.home .duration-ruler--compact .duration-ruler__tick b { font-weight: 500; }
+.home .duration-ruler__done { display: grid; place-items: center; inline-size: 44px; block-size: 44px; padding: 0;
+  border: 0; border-radius: 12px; background: transparent; color: var(--whale); }
+.home .duration-ruler__done:hover:not(:disabled) { background: var(--whale-soft); }
+.home .duration-ruler__done:active:not(:disabled) { filter: brightness(.94); }
+.home .duration-ruler__done:disabled { opacity: .45; cursor: default; }
+.home .duration-ruler__done svg { inline-size: 20px; block-size: 20px; }

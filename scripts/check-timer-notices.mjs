@@ -1,5 +1,7 @@
 /** Timer endings away from Focus, remembered-duration wording and short-lived
  * success messages, on an installed page clock with its own storage. */
+import { setPickerMinutes, applyPickerMinutes } from './focus-duration-actions.mjs'
+
 export async function checkTimerNotices(browser, url, check) {
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, reducedMotion: 'reduce' })
   try {
@@ -16,7 +18,7 @@ export async function checkTimerNotices(browser, url, check) {
     const live = page.locator('.app > [aria-live]')
     const tab = name => page.locator('.tab-bar').getByRole('button', { name, exact: true })
     const startPausedRest = async () => {
-      await button('选择休息').click()
+      await button('休息', page.getByRole('group', { name: '计时模式', exact: true })).click()
       await button('开始休息').click()
       await button('暂停休息').click()
       await button('留个标记').waitFor()
@@ -39,14 +41,14 @@ export async function checkTimerNotices(browser, url, check) {
     await page.getByRole('dialog', { name: '调专注时长' }).waitFor({ state: 'hidden' })
     await page.getByRole('button', { name: /^调整专注时长/ }).click()
     const picker = page.getByRole('dialog', { name: '调专注时长' })
-    await picker.getByText('左右滑动选分钟，开始后下次沿用').waitFor()
+    await picker.getByRole('slider', { name: '专注时长刻度尺' }).waitFor()
     await page.setViewportSize({ width: 320, height: 568 })
-    const apply = await button('用这个时长', picker).boundingBox()
+    const apply = await button('完成时长调整', picker).boundingBox()
     const nav = await page.locator('.tab-bar').boundingBox()
     check('The ruler keeps its apply button clear of navigation at 320x568', apply.y + apply.height <= nav.y)
     await page.setViewportSize({ width: 375, height: 812 })
-    await picker.locator('#custom-minutes').fill('1')
-    await button('用这个时长', picker).click()
+    await setPickerMinutes(picker, 1)
+    await applyPickerMinutes(picker)
 
     await button('开始专注').click()
     await button('暂停专注').waitFor()
@@ -95,7 +97,7 @@ export async function checkTimerNotices(browser, url, check) {
       (await page.locator('.fp-status').innerText()).includes('本次休息') && !await session())
     await button('继续草稿').click()
     check('The original intention is intact when reopened', await writing.inputValue() === '读一页')
-    await button('保存想法').click()
+    await button('收好').click()
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     const note = page.locator('.fp-note')
     const details = button('查看状态')

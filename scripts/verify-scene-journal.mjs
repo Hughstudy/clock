@@ -9,7 +9,7 @@ import { launchChromium } from './lib/browser.mjs'
 
 const triggerSelector = '#root .home [data-scene-book-trigger]'
 const stageSelector = '.scene-fold-stage'
-const button = (page, name) => page.getByRole('button', { name, exact: true })
+const button = (page, name) => (name === '专注' ? page.locator('.tab-bar') : page).getByRole('button', { name, exact: true })
 const snapshot = page => page.evaluate(() => JSON.parse(localStorage.getItem('whale-focus:snapshot')))
 const noFlight = page => page.locator(stageSelector).waitFor({ state: 'detached' })
 const isNear = (a, b) => Math.abs(a - b) < 2
@@ -194,7 +194,7 @@ async function review(browser, url) {
   for (let i = 0; i < 11; i++) {
     const rest = i >= 8
     if (rest) {
-      await button(page, '选择休息').click()
+      await button(page.getByRole('group', { name: '计时模式', exact: true }), '休息').click()
       await page.getByRole('button', { name: /^(开始休息|休息 \d+ 分钟)$/ }).click()
     } else {
       await button(page, '开始专注').click()

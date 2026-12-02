@@ -47,8 +47,12 @@ async function endEarly(page) {
   await untilSaved(page, s => s.records.some(record => record.sessionId === id), 'confirmed early end')
 }
 async function focusReady(page) {
-  const back = page.getByRole('button', { name: /^(准备专注|返回专注)$/ })
-  if (await back.isVisible()) await back.click()
+  const result = page.getByRole('button', { name: '准备专注', exact: true })
+  if (await result.isVisible()) await result.click()
+  else {
+    const focus = page.getByRole('group', { name: '计时模式', exact: true }).getByRole('button', { name: '专注', exact: true })
+    if (await focus.isVisible() && await focus.getAttribute('aria-pressed') === 'false') await focus.click()
+  }
 }
 
 // Select by artwork coordinates so real touch hit testing includes the current
@@ -209,7 +213,7 @@ try {
   await page.getByRole('button', { name: '记下想法', exact: true }).click()
   await page.locator('#thought-text').fill('Scene E2E draft')
   check('Thought editor suspends scene motion', await svg.getAttribute('data-scene-motion') === 'false' && await svg.evaluate(el => el.getAnimations({ subtree: true }).every(animation => animation.playState !== 'running')))
-  await page.getByRole('button', { name: '保存想法', exact: true }).click()
+  await page.getByRole('button', { name: '收好', exact: true }).click()
   await page.getByRole('dialog', { name: '记下想法' }).waitFor({ state: 'hidden' })
   check('Writing during focus keeps the original session link', (await readSaved(page)).data.thoughts.some(t => t.text === 'Scene E2E draft' && t.sessionId === firstId))
   await endEarly(page)
@@ -326,7 +330,7 @@ try {
   for (let i = 0; i < 3; i++) {
     if (i > 0) {
       await focusReady(page)
-      await page.getByRole('button', { name: '选择休息', exact: true }).click()
+      await page.getByRole('group', { name: '计时模式', exact: true }).getByRole('button', { name: '休息', exact: true }).click()
     }
     await page.getByRole('button', { name: /^(开始休息|休息 \d+ 分钟)$/ }).click()
     const rest = await untilSaved(page, s => s.timer.phase !== 'focus' && !!s.timer.session, 'rest start')

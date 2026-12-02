@@ -3,6 +3,7 @@ import path from 'node:path'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { holdFocusCard, launchChromium, showFocusTools } from './lib/browser.mjs'
 import { build, preview } from 'vite'
+import { setPickerMinutes } from './focus-duration-actions.mjs'
 
 const output = path.resolve(process.env.PANEL_REVIEW_OUTPUT || '.preview/v35-panels')
 const outDir = path.join(output, 'build')
@@ -120,9 +121,9 @@ try {
         pop.y - clockBefore.y - clockBefore.height <= 8 && Math.abs(pop.x + pop.width / 2 - clockBefore.x - clockBefore.width / 2) <= 1)
     }
     await page.screenshot({ path: path.join(output, `${name}-duration.png`) })
-    check(`${name}: the duration cancel control is visible and hit-testable`, await inViewAndHit(button(duration, '取消')))
-    await page.getByRole('textbox', { name: '专注分钟数' }).fill('31')
-    const applyDuration = button(duration, '用这个时长')
+    check(`${name}: the duration completion control is visible and hit-testable`, await inViewAndHit(button(duration, '完成时长调整')))
+    await setPickerMinutes(duration, 31)
+    const applyDuration = button(duration, '完成时长调整')
     check(`${name}: keyboard reaches a hit-testable duration apply control`, await tabTo(page, applyDuration) && await inViewAndHit(applyDuration))
     await page.keyboard.press('Enter')
     await duration.waitFor({ state: 'detached' })
@@ -153,7 +154,7 @@ try {
       await page.evaluate(() => document.querySelector('.fp-primary button').focus())
       check(`${name}: covered background cannot take keyboard focus`, await dialog(page).evaluate(element => element.matches(':modal') && element.contains(document.activeElement)))
     }
-    const save = button(dialog(page), '保存想法')
+    const save = button(dialog(page), '收好')
     check(`${name}: keyboard reaches the fully visible save action`, await tabTo(page, save) && await inViewAndHit(save))
     await page.keyboard.press('Enter')
     await dialog(page).waitFor({ state: 'detached' })
@@ -224,26 +225,30 @@ try {
   page.on('pageerror', error => errors.push(`resize: ${error.message}`))
   await page.goto(url)
   await page.getByRole('button', { name: /^调整专注时长/ }).click()
-  const durationInput = page.getByRole('textbox', { name: '专注分钟数' })
-  await durationInput.fill('37')
-  await durationInput.evaluate(element => { window.originalDurationInput = element; element.setSelectionRange(0, 1) })
+  const durationRuler = dialog(page).getByRole('slider')
+  await setPickerMinutes(dialog(page), 37)
+  await durationRuler.evaluate(element => { window.originalDurationRuler = element })
   await page.evaluate(() => { document.documentElement.style.fontSize = '32px' })
   await page.locator('.home[data-layout="readable"]').waitFor()
-  check('Enlarging text keeps the duration input, value, caret and focus in the anchored picker', await durationInput.evaluate(element =>
-    element === window.originalDurationInput && element.value === '37' && element.selectionStart === 0 && element.selectionEnd === 1 && document.activeElement === element))
+  check('Enlarging text keeps the same duration ruler, value and focus in the anchored picker', await durationRuler.evaluate(element =>
+    element === window.originalDurationRuler && element.getAttribute('aria-valuenow') === '37' && Math.abs(element.scrollLeft - 360) <= 1 && document.activeElement === element))
   await page.evaluate(() => { document.documentElement.style.fontSize = '16px' })
   await page.locator('.home[data-layout="scene"]').waitFor()
-  check('Returning to the original text size preserves its input and reachable cancel', await durationInput.evaluate(element => element === window.originalDurationInput && element.value === '37') && await inViewAndHit(button(dialog(page), '取消')))
-  await button(dialog(page), '取消').click()
+  check('Returning to the original text size preserves its ruler and reachable completion action', await durationRuler.evaluate(element =>
+    element === window.originalDurationRuler && element.getAttribute('aria-valuenow') === '37') && await inViewAndHit(button(dialog(page), '完成时长调整')))
+  await page.keyboard.press('Escape')
+  await dialog(page).waitFor({ state: 'detached' })
+  check('Escape closes the preparation ruler without applying or starting', await page.getByRole('button', { name: '调整专注时长，当前 25 分钟', exact: true }).isVisible() &&
+    await page.evaluate(() => !JSON.parse(localStorage.getItem('whale-focus:snapshot'))?.timer.session))
   await showFocusTools(page)
   await button(page, '记下想法').click()
   await page.locator('#thought-text').fill('缩放和键盘变化期间保留的文字')
   await page.locator('#thought-text').evaluate(element => { window.originalEditor = element; element.setSelectionRange(2, 5) })
-  check('A roomy screen shows the editor as a modal sheet', await dialog(page).getAttribute('aria-modal') === 'true' && await dialog(page).getAttribute('data-layout') === 'sheet')
+  check('A roomy screen shows the quiet note in the modal top layer', await dialog(page).getAttribute('aria-modal') === 'true' && await dialog(page).getAttribute('data-layout') === 'note')
   await page.setViewportSize({ width: 320, height: 568 })
   await page.evaluate(() => { document.documentElement.style.fontSize = '32px' })
   await page.waitForFunction(() => document.querySelector('.focus-panel')?.getAttribute('aria-modal') === 'true')
-  check('Resize to modal preserves the same input, caret and focus', await page.locator('#thought-text').evaluate(element => element === window.originalEditor && document.activeElement === element && element.selectionStart === 2 && element.selectionEnd === 5))
+  check('Resizing the note preserves the same input, caret and focus', await page.locator('#thought-text').evaluate(element => element === window.originalEditor && document.activeElement === element && element.selectionStart === 2 && element.selectionEnd === 5))
   await page.evaluate(() => {
     window.simulatedKeyboardHeight = 280
     Object.defineProperty(window.visualViewport, 'height', { configurable: true, get: () => window.simulatedKeyboardHeight })
@@ -253,7 +258,7 @@ try {
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   await page.screenshot({ path: path.join(output, '320-200percent-simulated-keyboard.png') })
   check('Visual-viewport keyboard resize preserves input selection', await page.locator('#thought-text').evaluate(element => element === window.originalEditor && element.value === '缩放和键盘变化期间保留的文字' && element.selectionStart === 2 && element.selectionEnd === 5))
-  const save = button(dialog(page), '保存想法')
+  const save = button(dialog(page), '收好')
   check('With keyboard viewport, Tab reaches a fully visible save', await tabTo(page, save) && await inViewAndHit(save))
   check('With keyboard viewport, close remains visible and unobscured', await inViewAndHit(dialog(page).locator('.focus-panel__header button')))
   await page.evaluate(() => { delete window.visualViewport.height; window.visualViewport.dispatchEvent(new Event('resize')) })
@@ -261,18 +266,17 @@ try {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.waitForFunction(() => document.querySelector('.focus-panel')?.dataset.keyboard === 'false')
   check('Returning to roomy viewport keeps the same editor text', await page.locator('#thought-text').evaluate(element => element === window.originalEditor && element.value === '缩放和键盘变化期间保留的文字'))
-  const grip = await page.locator('.focus-panel__header h2').boundingBox()
-  const pull = async distance => {
-    await page.mouse.move(grip.x + 10, grip.y + 8)
-    await page.mouse.down()
-    await page.mouse.move(grip.x + 10, grip.y + 8 + distance, { steps: 6 })
-    await page.mouse.up()
-  }
-  await pull(30)
-  check('A short pull on the sheet header leaves the sheet open', await dialog(page).count() === 1)
-  await pull(240)
+  const noteClose = button(dialog(page), '收起记录，保留草稿')
+  check('The quiet note exposes a visible explicit close action', await inViewAndHit(noteClose))
+  await noteClose.click()
   await dialog(page).waitFor({ state: 'detached' })
-  check('Pulling the sheet header down closes it and keeps the draft', await button(page, '继续草稿').isVisible())
+  check('Closing the quiet note keeps the draft and returns focus to the paused tools launcher', await button(page, '继续草稿').isVisible() &&
+    await button(page, '专注工具').evaluate(element => element === document.activeElement))
+  await button(page, '继续草稿').click()
+  check('Reopening the draft restores its exact text without a replacement prompt', await page.locator('#thought-text').inputValue() === '缩放和键盘变化期间保留的文字' &&
+    await page.locator('.thought-switch').count() === 0)
+  await button(dialog(page), '收起记录，保留草稿').click()
+  await dialog(page).waitFor({ state: 'detached' })
   await showFocusTools(page)
   await button(page, '给我一句鼓励').click()
   const reader = page.getByRole('region', { name: '一句鼓励' })

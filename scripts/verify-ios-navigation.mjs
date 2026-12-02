@@ -154,9 +154,21 @@ try {
   await showFocusTools(page)
   const paused = (await snapshot(page)).timer.session
   await button(page, '记下想法').click()
+  check('Focus writing opens the compact note rather than a draggable sheet',
+    await page.locator('.focus-panel[data-layout="note"]').count() === 1 &&
+    await page.locator('.focus-panel[data-layout="sheet"]').count() === 0)
   await page.locator('#thought-text').fill('导航保留的草稿')
-  // The sheet covers the tab bar. Closing it keeps the draft, and Records offers to continue it.
-  await page.keyboard.press('Escape')
+  // The compact note closes through its own button. Reopening the ordinary writing
+  // entry resumes the same draft, and Records can subsequently continue it too.
+  await button(page, '收起记录，保留草稿').click()
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  assert.deepEqual((await snapshot(page)).timer.session, paused)
+  await showFocusTools(page)
+  await button(page, '记下想法').click()
+  check('The ordinary Focus writing entry resumes its draft without a switch prompt',
+    await page.locator('#thought-text').inputValue() === '导航保留的草稿' &&
+    await page.locator('.thought-switch').count() === 0)
+  await button(page, '收起记录，保留草稿').click()
   await page.getByRole('dialog').waitFor({ state: 'detached' })
   await button(page, '记录').click()
   await screen(page, 'stats')

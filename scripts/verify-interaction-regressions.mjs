@@ -112,6 +112,9 @@ try {
   await showFocusTools(page)
   await tap(page, '记下想法')
   await editor(page).fill('   ')
+  await tap(page, '回顾')
+  await page.getByRole('tab', { name: '想法', exact: true }).click()
+  await tap(page, '继续草稿')
   await tap(page, '另写一条')
   check('An unsavable draft focuses Continue instead of its disabled Save choice',
     await button(page, '保存当前想法后继续').isDisabled() && await focused(button(page, '继续当前草稿')))
@@ -126,7 +129,7 @@ try {
     await tap(page, '记下想法')
     const paused = (await snapshot(page)).timer.session
     await editor(page).fill('原来保存的想法')
-    await tap(page, '保存想法')
+    await tap(page, '收好')
     await page.getByRole('dialog').waitFor({ state: 'detached' })
     const original = (await snapshot(page)).thoughts[0].id
     await showFocusTools(page)
@@ -134,10 +137,11 @@ try {
     await editor(page).fill('尚未提交的草稿')
     await imeEscape(page, editor(page))
     check(label + ': IME Escape keeps the Focus editor and its text', await editor(page).isVisible() && await editor(page).inputValue() === '尚未提交的草稿')
-    await tap(page, '另写一条')
-    await checkPrompt(page, label + ' Focus')
-    await button(page, '继续当前草稿').focus(); await page.keyboard.press('Enter')
-    check(label + ': continuing a draft restores typing focus and the same text', await focused(editor(page)) && await editor(page).inputValue() === '尚未提交的草稿')
+    await page.keyboard.press('Escape')
+    await showFocusTools(page)
+    await tap(page, '记下想法')
+    check(label + ': reopening the compact editor continues the same draft without a switch prompt',
+      await focused(editor(page)) && await editor(page).inputValue() === '尚未提交的草稿' && await page.locator('.thought-switch').count() === 0)
     await page.keyboard.press('Escape')
     await tap(page, '记录')
     await page.getByRole('tab', { name: '想法', exact: true }).click()

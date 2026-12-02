@@ -47,7 +47,7 @@ try {
 
   // Make a recoverable independent draft while a rest is paused, then end
   // that rest so the draft is the only remaining update blocker.
-  await button(page, '选择休息').click()
+  await button(page.getByRole('group', { name: '计时模式' }), '休息').click()
   await button(page, '开始休息').click()
   await button(page, '暂停休息').click()
   await button(page, '记下想法').click()
@@ -71,7 +71,7 @@ try {
   check('A recoverable thought draft blocks update after its editor closes', await button(panel(page), '更新并重载').isDisabled())
   await closePanel(page)
   await button(page, '继续草稿').click()
-  await button(panel(page), '保存想法').click()
+  await button(panel(page), '收好').click()
   await panel(page).waitFor({ state: 'detached' })
   await page.waitForFunction(() => {
     const saved = JSON.parse(localStorage.getItem('whale-focus:snapshot'))

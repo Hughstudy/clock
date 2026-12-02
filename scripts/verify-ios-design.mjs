@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { webkit } from 'playwright'
 import { holdFocusCard, launchChromium, showFocusTools } from './lib/browser.mjs'
+import { prepareMinutes, setPickerMinutes, applyPickerMinutes } from './focus-duration-actions.mjs'
 import { build, preview } from 'vite'
 
 const output = path.resolve(process.env.IOS_REVIEW_OUTPUT || '.preview/ios-design')
@@ -48,16 +49,17 @@ try {
     const initialScroll = await scroll()
     await clock.click()
     const picker = p.getByRole('dialog')
-    const cancel = picker.locator('.focus-panel__header button')
-    check(`${name}: duration Cancel is visible and hit-testable`, await cancel.evaluate(e => {
+    const apply = button(picker, '完成时长调整')
+    check(`${name}: duration confirmation is visible and hit-testable`, await apply.evaluate(e => {
       const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
       return r.top >= 0 && r.bottom <= innerHeight && e.contains(hit)
     }))
-    await cancel.click(); await picker.waitFor({ state: 'hidden' })
+    await setPickerMinutes(picker, 29)
+    await p.keyboard.press('Escape'); await picker.waitFor({ state: 'hidden' })
+    check(`${name}: dismissing the picker preserves the original preparation`, await clock.innerText() === '25:00' && !(await snapshot(p))?.timer.session)
     await clock.click()
-    await picker.getByRole('textbox', { name: '专注分钟数' }).fill('31')
-    await button(picker, '用这个时长').click()
-    await picker.waitFor({ state: 'hidden' })
+    await setPickerMinutes(picker, 31)
+    await applyPickerMinutes(picker)
     check(`${name}: applying a new time returns to the stationary clock in preparation`, await clock.innerText() === '31:00' &&
       stable(clockBefore, await clock.boundingBox()) && JSON.stringify(initialScroll) === JSON.stringify(await scroll()) &&
       await clock.evaluate(e => e === document.activeElement) && !(await snapshot(p))?.timer.session)
@@ -89,14 +91,14 @@ try {
     }
     await p.screenshot({ path: path.join(output, `${name}-marked.png`) })
     await button(p, '专注工具').press('Enter')
-    check(`${name}: keyboard opening focuses the first tool`, await button(tools, '给我一句鼓励').evaluate(e => e === document.activeElement))
-    for (const next of ['留个标记', '记下想法']) {
+    check(`${name}: keyboard opening focuses the first tool`, await button(tools, '记下想法').evaluate(e => e === document.activeElement))
+    for (const next of ['给我一句鼓励', '留个标记']) {
       // macOS WebKit's default Tab mode skips buttons; Option-Tab includes all controls.
       await p.keyboard.press(process.env.IOS_BROWSER === 'webkit' ? 'Alt+Tab' : 'Tab')
       check(`${name}: keyboard follows the control order to ${next}`, await button(p, next).evaluate(e => e === document.activeElement))
     }
     await button(p, '记下想法').click(); await p.locator('#thought-text').fill(`想法 ${name}`)
-    const dialog = p.getByRole('dialog'); const close = dialog.locator('.focus-panel__header button')
+    const dialog = p.getByRole('dialog'); const close = button(dialog, '收起记录，保留草稿')
     check(`${name}: editor has a reachable close action`, await close.evaluate(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1 }))
     await p.keyboard.press('Escape'); await dialog.waitFor({ state: 'hidden' })
     await p.locator('.fp-plate').evaluate(e => { e.scrollTop = 0 })
@@ -115,21 +117,21 @@ try {
     await page.evaluate(() => { document.documentElement.style.fontSize = '32px' })
     await page.locator('.home[data-layout="readable"]').waitFor()
     await page.getByRole('button', { name: /^调整专注时长/ }).tap()
-    const dialog = page.getByRole('dialog'), cancel = button(dialog, '取消')
+    const dialog = page.getByRole('dialog'), confirm = button(dialog, '完成时长调整')
     const fits = async (top, bottom) => {
-      const box = await dialog.boundingBox(), close = await cancel.boundingBox()
+      const box = await dialog.boundingBox(), close = await confirm.boundingBox()
       return box.y >= top && box.y + box.height <= bottom && close.y >= top && close.y + close.height <= bottom
     }
     check('Portrait duration picker clears the status area and home indicator', await fits(top, 844 - bottom))
     await page.screenshot({ path: path.join(output, '390x844-200-safe-duration.png') })
-    await page.locator('#custom-minutes').fill('37')
+    await setPickerMinutes(dialog, 37)
     await page.evaluate(() => {
       Object.defineProperties(visualViewport, { height: { configurable: true, value: 300 }, offsetTop: { configurable: true, value: 80 } })
       visualViewport.dispatchEvent(new Event('resize'))
     })
-    check('Panned keyboard viewport keeps Cancel visible and the entered value editable', await fits(80, 380) && await page.locator('#custom-minutes').inputValue() === '37')
-    await button(dialog, '用这个时长').tap()
-    check('Applying from the keyboard viewport prepares the entered duration', await page.getByRole('button', { name: '调整专注时长，当前 37 分钟' }).isVisible())
+    check('A panned visual viewport keeps confirmation visible and the chosen value intact', await fits(80, 380) && await dialog.getByRole('slider').getAttribute('aria-valuenow') === '37')
+    await confirm.tap()
+    check('Applying from the reduced visual viewport prepares the selected duration', await page.getByRole('button', { name: '调整专注时长，当前 37 分钟' }).isVisible())
     await page.evaluate(() => { delete visualViewport.offsetTop; delete visualViewport.height })
     await page.setViewportSize({ width: 844, height: 390 })
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 21, left: 59, right: 59 } })
@@ -137,7 +139,7 @@ try {
     const rotated = await dialog.boundingBox()
     check('Landscape picker clears both horizontal safe insets and the home indicator',
       rotated.x >= 59 && rotated.x + rotated.width <= 844 - 59 && await fits(0, 390 - 21))
-    await cancel.tap()
+    await page.keyboard.press('Escape')
     await page.context().close()
   }
   const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, reducedMotion: 'reduce' })
@@ -150,17 +152,17 @@ try {
   await status.locator('summary').click()
   check('Settings keeps offline readiness available', (await status.innerText()).includes('已准备好离线使用'))
   await p.screenshot({ path: path.join(output, 'settings.png') }); await button(p, '回到专注').click()
-  await p.getByRole('button', { name: /^调整专注时长/ }).click(); await p.locator('#custom-minutes').fill('1'); await button(p, '用这个时长').click()
+  await prepareMinutes(p, 1)
   await button(p, '开始专注').click(); await button(p, '暂停专注').waitFor(); await p.clock.fastForward(60100)
   await button(p, '准备专注').waitFor(); const finished = (await snapshot(p)).records[0].sessionId
   await p.reload(); await button(p, '准备专注').waitFor()
   check('A recent automatic suggestion retains its actual result after reload', (await snapshot(p)).restSuggestionSessionId === finished)
-  await button(p, '准备专注').click(); await button(p, '选择休息').click(); await button(p, '开始休息').waitFor()
+  await button(p, '准备专注').click(); await button(p.getByRole('group', { name: '计时模式' }), '休息').click(); await button(p, '开始休息').waitFor()
   await p.reload(); await button(p, '开始休息').waitFor()
-  check('Explicit rest preparation never resurrects an old focus result', await button(p, '返回专注').count() === 1 && !await button(p, '准备专注').count())
+  check('Explicit rest preparation never resurrects an old focus result', await button(p.getByRole('group', { name: '计时模式' }), '休息').getAttribute('aria-pressed') === 'true' && !await button(p, '准备专注').count())
   await p.clock.fastForward(3601000); await p.reload(); await button(p, '开始休息').waitFor()
   check('Explicit rest remains selected after the automatic suggestion cutoff', (await snapshot(p)).timer.phase === 'shortBreak')
-  await button(p, '返回专注').click()
+  await button(p.getByRole('group', { name: '计时模式' }), '专注').click()
   // The sky follows the device clock, so the garden is at its darkest here.
   await p.clock.setSystemTime(new Date(2026, 10, 8, 20, 0, 0))
   let reviewedNight = false

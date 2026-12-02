@@ -74,7 +74,7 @@ const app = await preview({ build: { outDir }, preview: { host: '127.0.0.1', por
 const url = `http://127.0.0.1:${app.httpServer.address().port}/clock/`
 const leaf = page => page.locator('#ribbon-journal .rj-canvas > [data-leaves]')
 const tab = (page, section) => page.locator('#ribbon-journal [role="tab"][data-section="' + section + '"]')
-const press = (page, label) => page.getByRole('button', { name: label, exact: true }).click()
+const press = (page, label) => (label === '专注' ? page.locator('.tab-bar') : page).getByRole('button', { name: label, exact: true }).click()
 const read = (page, kind) => leaf(page).locator('[data-jl-detail="' + kind + '"]')
 const back = page => leaf(page).locator('[data-jl-back]').click()
 const openRecords = async page => {
@@ -153,7 +153,7 @@ try {
   await back(page)
   await press(page, '专注')
   await press(page, '准备专注')
-  await press(page, '选择休息')
+  await press(page.getByRole('group', { name: '计时模式', exact: true }), '休息')
   await press(page, '开始休息')
   await page.waitForFunction(k => JSON.parse(localStorage.getItem(k)).timer.session, key)
   const manual = (await snapshot(page)).timer.session
@@ -172,7 +172,7 @@ try {
   await back(page)
   await press(page, '专注')
   await fixTime(page, Date.parse('2026-11-03T23:59:00+08:00'))
-  await press(page, '选择休息')
+  await press(page.getByRole('group', { name: '计时模式', exact: true }), '休息')
   await press(page, '开始休息')
   await page.waitForFunction(k => JSON.parse(localStorage.getItem(k)).timer.session, key)
   const elapsed = (await snapshot(page)).timer.session

@@ -21,15 +21,25 @@ export function useDurationRuler({ value, min, max, onChange }: Options) {
   const latest = useRef({ value, min, max, onChange })
   latest.current = { value, min, max, onChange }
 
-  const clamp = (minutes: number) => Math.max(min, Math.min(max, minutes))
+  const clamp = (minutes: number) => Math.max(latest.current.min, Math.min(latest.current.max, minutes))
   const place = (minutes: number) => {
-    if (track.current) track.current.scrollLeft = (minutes - min) * RULER_TICK_PX
+    if (track.current) track.current.scrollLeft = (minutes - latest.current.min) * RULER_TICK_PX
     shown.current = minutes
   }
   const choose = (minutes: number) => {
     const next = clamp(minutes)
     place(next)
     onChange(next)
+  }
+  // A checkmark can be pressed before the final native scroll event is delivered.
+  const readValue = () => track.current && ready.current
+    ? clamp(Math.round(track.current.scrollLeft / RULER_TICK_PX) + latest.current.min) : clamp(shown.current)
+  const reportScroll = () => {
+    if (!track.current || !ready.current) return
+    const next = readValue()
+    if (next === shown.current) return
+    shown.current = next
+    latest.current.onChange(next)
   }
 
   useLayoutEffect(() => {
@@ -68,19 +78,14 @@ export function useDurationRuler({ value, min, max, onChange }: Options) {
     mouse.current = null
     justDragged.current = drag.moved
     element.scrollLeft = Math.round(element.scrollLeft / RULER_TICK_PX) * RULER_TICK_PX
+    reportScroll()
     delete element.dataset.dragging
   }
 
   return {
     ref: track,
-    onScroll: () => {
-      const element = track.current
-      if (!element || !ready.current) return
-      const next = clamp(Math.round(element.scrollLeft / RULER_TICK_PX) + min)
-      if (next === shown.current) return
-      shown.current = next
-      onChange(next)
-    },
+    readValue,
+    onScroll: reportScroll,
     onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
       const from = shown.current
       const targets: Record<string, number> = { ArrowRight: from + 1, ArrowUp: from + 1, '+': from + 1, ArrowLeft: from - 1, ArrowDown: from - 1, '-': from - 1,
@@ -91,6 +96,8 @@ export function useDurationRuler({ value, min, max, onChange }: Options) {
       choose(target)
     },
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
+      // A canceled gesture has no following click. Do not swallow the next real tap.
+      justDragged.current = false
       if (event.pointerType !== 'mouse' || event.button !== 0) return
       event.currentTarget.setPointerCapture(event.pointerId)
       event.currentTarget.dataset.dragging = 'true'
@@ -102,9 +109,11 @@ export function useDurationRuler({ value, min, max, onChange }: Options) {
       const distance = event.clientX - drag.x
       if (Math.abs(distance) > 3) drag.moved = true
       event.currentTarget.scrollLeft = drag.start - distance
+      reportScroll()
     },
     onPointerUp: endDrag,
     onPointerCancel: endDrag,
+    onLostPointerCapture: endDrag,
     // A tap moves straight to the tick under it.
     onClick: (event: MouseEvent<HTMLElement>) => {
       if (justDragged.current) { justDragged.current = false; return }

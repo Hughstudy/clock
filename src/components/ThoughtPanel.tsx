@@ -5,10 +5,13 @@ import type { Thoughts } from '../hooks/useThoughts'
 interface Props {
   thoughts: Thoughts
   canEdit: boolean
+  /** Focus uses a quiet note surface; Records keeps the complete editor. */
+  compact?: boolean
+  onReview?: () => void
 }
 
 /** The host owns the task surface. Editing text never dispatches a timer command. */
-export function ThoughtPanel({ thoughts, canEdit }: Props) {
+export function ThoughtPanel({ thoughts, canEdit, compact = false, onReview }: Props) {
   const composing = useRef(false)
   const switchPrompt = useRef<HTMLDivElement>(null)
   const textInput = useRef<HTMLTextAreaElement>(null)
@@ -20,6 +23,7 @@ export function ThoughtPanel({ thoughts, canEdit }: Props) {
     else if (wasSwitching) textInput.current?.focus()
   }, [thoughts.pendingEdit])
   const tooLong = thoughts.length > thoughts.maxLength
+  const showLength = !compact || tooLong
   const clearing = thoughts.clearingExistingText
   const canSaveCurrent = canEdit && thoughts.canSave && !thoughts.saving
   if (thoughts.pendingEdit) return (
@@ -32,34 +36,35 @@ export function ThoughtPanel({ thoughts, canEdit }: Props) {
     </div>
   )
   return (
-    <form className="thought-form" onSubmit={event => {
+    <form className={compact ? 'thought-form thought-form--compact' : 'thought-form'} onSubmit={event => {
       event.preventDefault()
       if (canEdit && thoughts.canSave && !composing.current) thoughts.save()
     }}>
-      <label htmlFor="thought-text" className="thought-title">
+      <label htmlFor="thought-text" className={compact ? 'sr-only' : 'thought-title'}>
         {thoughts.isExisting ? copy.existingText : copy.newText}
       </label>
       <textarea ref={textInput} id="thought-text" rows={3} data-initial-focus value={thoughts.text}
-        placeholder={thoughts.isExisting ? undefined : copy.thoughtPlaceholder}
-        readOnly={!canEdit} aria-describedby="thought-length" aria-invalid={tooLong}
+        placeholder={compact ? '记下此刻的想法…' : thoughts.isExisting ? undefined : copy.thoughtPlaceholder}
+        readOnly={!canEdit} aria-describedby={showLength ? 'thought-length' : undefined} aria-invalid={tooLong}
         onCompositionStart={() => { composing.current = true }}
         onCompositionEnd={() => { composing.current = false }}
         onChange={event => thoughts.setText(event.target.value)} />
-      <p id="thought-length" className={tooLong ? 'field-error' : 'field-hint'}>
+      {showLength && <p id="thought-length" className={tooLong ? 'field-error' : 'field-hint'}>
         {thoughts.length} / {thoughts.maxLength} 字{tooLong ? ' · 请缩短后再保存。' : ''}
-      </p>
+      </p>}
       {thoughts.originalEnded && <p>{copy.originalEnded}</p>}
       {clearing && <p>{copy.emptyExisting}</p>}
       {thoughts.status?.kind === 'error' && <p className="field-error">{thoughts.status.text}</p>}
       <div className="thought-form-actions">
+        {compact && onReview && <button type="button" className="thought-review text-action" disabled={thoughts.conflict} onClick={onReview}>回顾</button>}
         <button type="submit" className="btn btn-primary"
           disabled={!canEdit || !thoughts.canSave || thoughts.saving}>
-          {thoughts.saving ? copy.savePending : clearing ? copy.confirmEmpty : copy.saveThought}
+          {thoughts.saving ? copy.savePending : clearing ? copy.confirmEmpty : compact ? '收好' : copy.saveThought}
         </button>
         {thoughts.conflict && <button type="button" className="btn btn-secondary"
           disabled={!canEdit || tooLong || !thoughts.text.trim()} onClick={thoughts.saveAsNew}>{copy.saveAsNew}</button>}
         {thoughts.conflict && <button type="button" className="btn btn-secondary" onClick={thoughts.reloadLatest}>{copy.reloadLatest}</button>}
-        {!thoughts.conflict && !!thoughts.text && <button type="button" className="btn btn-secondary" onClick={thoughts.writeAnother}>{copy.writeAnother}</button>}
+        {!compact && !thoughts.conflict && !!thoughts.text && <button type="button" className="btn btn-secondary" onClick={thoughts.writeAnother}>{copy.writeAnother}</button>}
       </div>
     </form>
   )

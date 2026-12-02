@@ -20,7 +20,7 @@ try {
       page.on('pageerror', error=>errors.push(error.message))
       page.on('console', message=>{if(message.type()==='error')errors.push(message.text())})
       page.setDefaultTimeout(5000)
-      const press = name=>page.getByRole('button',{name,exact:true}).click()
+      const press = name=>(name === '专注' ? page.locator('.tab-bar') : page).getByRole('button',{name,exact:true}).click()
       const book = page.locator('#rj-leaf > [data-leaves]')
       const tab = key=>page.locator('[role="tab"][data-section="'+key+'"]')
       const turn = (dir,kind)=>page.locator('.bm-transition[data-direction="'+dir+'"][data-turn="'+kind+'"]')
@@ -38,7 +38,7 @@ try {
       await press('记下想法')
       const note = '晚些去找一本蓝色的书。'
       await page.getByRole('textbox').fill(note)
-      await press('保存想法')
+      await press('收好')
       await page.locator('dialog:modal').waitFor({state:'hidden'})
       await showFocusTools(page)
       await press('给我一句鼓励')

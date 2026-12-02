@@ -135,7 +135,7 @@ try {
     await page.clock.fastForward(1000)
     check(`${width}: entry greeting survives initial recovery without rotating`, await speech(page).innerText() === greeting)
     await page.clock.fastForward(30_000)
-    await button(page, '选择休息').click()
+    await button(page.getByRole('group', { name: '计时模式', exact: true }), '休息').click()
     await button(page, '开始休息').click()
     await speech(page).waitFor({ state: 'attached' })
     check(`${width}: rest speaks from BRK after the shared cooldown`, belongs('BRK', await speech(page).innerText()))

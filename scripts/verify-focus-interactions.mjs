@@ -83,10 +83,12 @@ try {
   check('Choosing a duration changes only the ready display',
     !(await snapshot(page))?.timer.session && await page.locator('.fp-digits').innerText() === '15:00')
   await focusTime(page).click()
-  await page.locator('#custom-minutes').fill('0')
-  await page.keyboard.press('Enter')
-  check('An invalid custom length stays editable and never starts',
-    !(await snapshot(page))?.timer.session && await button(dialog(page), '用这个时长').isDisabled() && await page.locator('#custom-minutes').inputValue() === '0')
+  const preparationRuler = dialog(page).getByRole('slider', { name: '专注时长刻度尺' })
+  await preparationRuler.press('Home')
+  await preparationRuler.press('ArrowLeft')
+  check('The preparation ruler holds at its minimum and never starts a session',
+    !(await snapshot(page))?.timer.session && await preparationRuler.getAttribute('aria-valuenow') === '1' &&
+    await button(dialog(page), '完成时长调整').isEnabled())
   await page.keyboard.press('Escape')
   check('Escape returns focus to the chooser and keeps the displayed choice',
     await focusTime(page).evaluate(el => el === document.activeElement) && await page.locator('.fp-digits').innerText() === '15:00')
@@ -119,7 +121,7 @@ try {
   await button(page, '继续专注').waitFor()
   await toolbox(page).waitFor()
   for (const name of ['给我一句鼓励', '留个标记', '记下想法']) assert(await button(toolbox(page), name).isVisible())
-  check('Keyboard focus enters the paused choices', await button(toolbox(page), '给我一句鼓励').evaluate(el => el === document.activeElement))
+  check('Keyboard focus enters the paused choices', await button(toolbox(page), '记下想法').evaluate(el => el === document.activeElement))
   const pause = (await snapshot(page)).timer.session
   await page.clock.fastForward(15_000)
   check('The keyboard pause exposes all three actions and excludes time spent choosing', pause.id === owner &&
@@ -137,14 +139,18 @@ try {
   await page.clock.fastForward(850)
   await useTool(page, '留个标记')
   await useTool(page, '记下想法')
-  await dialog(page).locator('.fp-linked summary').click()
-  await button(dialog(page).locator(`[data-thought-id="${markerA}"]`), '补充文字').click()
+  await tap(dialog(page), '回顾')
+  await page.getByRole('tab', { name: '想法', exact: true }).click()
+  await page.locator(`[data-jl-note="${markerA}"]`).click()
+  await tap(page.locator('[data-jl-detail="note"]'), '补充文字')
   await page.locator('#thought-text').fill('只补第一个记号')
-  await tap(dialog(page), '保存想法')
+  await tap(bookEditor(page), '保存想法')
   await page.waitForFunction(({ key, id }) => JSON.parse(localStorage.getItem(key)).thoughts.find(t => t.id === id)?.text === '只补第一个记号', { key, id: markerA })
   const marked = (await snapshot(page)).thoughts
   check('Supplement updates the selected marker only', marked.length === 2 && marked.find(t => t.id !== markerA).text === '')
-  if (await dialog(page).count()) await page.keyboard.press('Escape')
+  await page.locator('[data-jl-detail="note"]').waitFor()
+  await page.locator('[data-jl-back]').click()
+  await tap(page.getByRole('navigation', { name: '主导航' }), '专注')
   await useTool(page, '记下想法')
   await page.locator('#thought-text').fill('晚上取快递')
   await page.clock.fastForward(800)
@@ -170,7 +176,7 @@ try {
     const active = JSON.parse(localStorage.getItem(key)).timer.session
     return active && active.id !== owner
   }, { key, owner })
-  await tap(dialog(page), '保存想法')
+  await tap(dialog(page), '收好')
   await page.waitForFunction(k => JSON.parse(localStorage.getItem(k)).thoughts.some(t => t.text === '晚上取快递'), key)
   const drafted = (await snapshot(page)).thoughts.filter(t => t.text === '晚上取快递')
   check('Draft saved after midnight and a second-tab start stays with the original session and creation day',
@@ -281,9 +287,9 @@ try {
   await useTool(page, '记下想法')
   const editor = page.locator('#thought-text')
   await editor.fill('😀'.repeat(501))
-  check('Overlong text remains editable with submission disabled', await editor.inputValue() === '😀'.repeat(501) && await button(dialog(page), '保存想法').isDisabled())
+  check('Overlong text remains editable with submission disabled', await editor.inputValue() === '😀'.repeat(501) && await button(dialog(page), '收好').isDisabled())
   await editor.fill('😀'.repeat(500))
-  check('A 500-code-point supplementary-character draft can be saved', await button(dialog(page), '保存想法').isEnabled())
+  check('A 500-code-point supplementary-character draft can be saved', await button(dialog(page), '收好').isEnabled())
   await editor.fill('   ')
   await page.keyboard.press('Escape')
   const countBeforeConflict = (await snapshot(page)).thoughts.length
@@ -313,10 +319,10 @@ try {
   await page.locator('[data-jl-detail="note"]').waitFor()
   await page.locator('[data-jl-back]').click()
   await bookEditor(page).waitFor({ state: 'detached' })
-  await tap(page, '专注')
+  await tap(page.getByRole('navigation', { name: '主导航' }), '专注')
   await useTool(page, '记下想法')
   await editor.fill('回执 A')
-  // A sheet covers the tab bar. Closing it keeps the draft, and Records offers to continue it.
+  // Closing the note keeps the draft, and Records offers to continue it.
   await page.keyboard.press('Escape')
   await dialog(page).waitFor({ state: 'detached' })
   await tap(page, '记录')
@@ -328,7 +334,7 @@ try {
   await page.goBack()
   await bookEditor(page).waitFor({ state: 'detached' })
   check('Browser Back closes the transferred editor without leaving Records', await page.locator('.app').getAttribute('data-screen') === 'stats')
-  await tap(page, '专注')
+  await tap(page.getByRole('navigation', { name: '主导航' }), '专注')
   await tap(page, '继续草稿')
   check('Transferred editor keeps its recoverable draft', await editor.inputValue() === '回执 A')
   await page.keyboard.press('Escape')
@@ -347,14 +353,14 @@ try {
       return request(...args)
     }
   })
-  await tap(dialog(page), '保存想法')
+  await tap(dialog(page), '收好')
   await page.waitForFunction(() => typeof window.releaseWrite === 'function')
   await editor.fill('回执 B')
   await page.evaluate(() => window.releaseWrite())
   await page.waitForFunction(k => JSON.parse(localStorage.getItem(k)).thoughtDraft?.text === '回执 B', key)
   check('Delayed confirmation for A leaves the newer text B in the editor', await editor.inputValue() === '回执 B')
   await failWrites(page, true)
-  await tap(dialog(page), '保存想法')
+  await tap(dialog(page), '收好')
   await button(dialog(page), '重试保存').waitFor()
   await editor.fill('后续草稿 C')
   await failWrites(page, false)

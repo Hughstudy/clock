@@ -1,5 +1,7 @@
 # Engineering plan
 
+**Focus interaction refinement, 2026-12-02.** The owner approved the reviewed controls and requested merging only this interaction work into current GitHub main. Preparation now has Focus/Rest modes and one compact draggable ruler for each, with its live value in the existing clock. Pause tools use compact record/encouragement buttons; writing opens a quiet note with review/save actions and recoverable drafts. The integration starts from `6ba11e4`, retaining the newer pause-only tools, active remaining-time editor, scene journal, reading chapter and snapshot v12. See the [verification report](docs/verification/focus-interaction-refinement.md).
+
 **Reading chapter, 2026-11-26.** The owner approved the [reading integration](docs/prd/12-stories.md#reading-chapter) and retained the existing Focus result and break-choice row. New one- and 25-minute F3 starts bind a versioned story. The bound book pose, saved memory leaf and cottage ticket share the same reached outcome. The wider chapter program and DAY05 remain separate. See the [verification report](docs/verification/reading-chapter.md).
 
 **Pause tools, 2026-11-25.** A deliberate pause opens three optional actions for encouragement, marking and writing. Users can dismiss and reopen them while paused. Resuming closes the tools and continues the original timer. The card reserves no space for a tool row during preparation or a running timer. See the [current rule](docs/prd/02-features.md#pause-tools).

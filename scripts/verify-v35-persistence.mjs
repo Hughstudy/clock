@@ -48,7 +48,7 @@ async function useTool(page, name) {
 async function addThought(page, text) {
   await useTool(page, '记下想法')
   await page.locator('#thought-text').fill(text)
-  await tap(page.getByRole('dialog'), '保存想法')
+  await tap(page.getByRole('dialog'), '收好')
   await until(page, `value?.thoughts.some(t => t.text === ${JSON.stringify(text)})`)
   await page.getByRole('dialog').waitFor({ state: 'detached' })
   return (await snapshot(page)).thoughts.find(t => t.text === text).id
@@ -93,11 +93,11 @@ try {
   check('A failed ended-record write stays visible but contributes zero saved sessions',
     /待保存/.test(await page.locator('#rj-leaf').innerText()) && /0 段已结束专注/.test(await statistics(page)))
   await writes(page, false)
-  await tap(page, '专注'); await tap(page, '查看状态'); await tap(page.getByRole('dialog'), '重试保存')
+  await tap(page.locator('.tab-bar'), '专注'); await tap(page, '查看状态'); await tap(page.getByRole('dialog'), '重试保存')
   await until(page, 'value?.records.length === 1')
   await page.keyboard.press('Escape'); await tap(page, '记录')
   check('Retry contributes the one confirmed record exactly once', /1 段已结束专注/.test(await statistics(page)))
-  await tap(page, '专注')
+  await tap(page.locator('.tab-bar'), '专注')
   await tap(page, '准备专注')
   await button(page, '开始专注').waitFor()
   const first = await addThought(page, '保留原文甲'), second = await addThought(page, '保留原文乙')
@@ -109,14 +109,14 @@ try {
   await writes(page, false); await tap(noteDetail(page), '重试保存')
   await noteRow(page, first).waitFor({ state: 'detached' })
   await removeThought(page, second); await noteRow(page, second).waitFor({ state: 'detached' })
-  await tap(page, '专注'); await useTool(page, '留个标记'); await noteRows(page)
+  await tap(page.locator('.tab-bar'), '专注'); await useTool(page, '留个标记'); await noteRows(page)
   check('Both ten-minute deletion undos survive a later marker operation',
     await button(page, '撤销删除：保留原文甲').isVisible() && await button(page, '撤销删除：保留原文乙').isVisible())
   await tap(page, '撤销删除：保留原文甲')
   await noteRow(page, first).waitFor()
   check('Undo restores the original ID and text without duplicating the item',
     (await snapshot(page)).thoughts.filter(t => t.id === first && t.deletedAt === null).length === 1)
-  await tap(page, '专注'); await page.clock.fastForward(1000)
+  await tap(page.locator('.tab-bar'), '专注'); await page.clock.fastForward(1000)
   const markerCount = (await snapshot(page)).thoughts.length
   await useTool(page, '留个标记')
   await until(page, `value?.thoughts.length === ${markerCount + 1}`)
@@ -146,7 +146,7 @@ try {
       return request(...args)
     }
   })
-  await tap(editorPage.getByRole('dialog'), '保存想法')
+  await tap(editorPage.getByRole('dialog'), '收好')
   await editorPage.waitForFunction(() => typeof window.releaseV35Write === 'function')
   await editor.fill('  继续 B \n')
   await editorPage.evaluate(() => window.releaseV35Write())
@@ -156,7 +156,7 @@ try {
   const original = (await snapshot(editorPage)).thoughts[0]
   check('Delayed Save A retains exact whitespace and rebounds B onto the original item',
     original.text === '  保存 A \n' && (await snapshot(editorPage)).thoughtDraft.thoughtId === original.id && await editor.inputValue() === '  继续 B \n')
-  await tap(editorPage.getByRole('dialog'), '保存想法')
+  await tap(editorPage.getByRole('dialog'), '收好')
   await until(editorPage, 'value?.thoughts[0]?.text === "  继续 B \\n"')
   check('Saving continued text updates one note rather than creating A and B records',
     (await snapshot(editorPage)).thoughts.length === 1 && (await snapshot(editorPage)).thoughts[0].id === original.id)
@@ -204,7 +204,7 @@ try {
   check('Retry confirms draft retirement without duplicating or revising the unchanged marker',
     !(await snapshot(unchangedPage)).thoughtDraft && (await snapshot(unchangedPage)).thoughts.length === 1 && (await snapshot(unchangedPage)).thoughts[0].rev === 1)
   await unchangedPage.locator('[data-jl-back]').click()
-  await tap(unchangedPage, '专注'); await tap(unchangedPage, '设置')
+  await tap(unchangedPage.locator('.tab-bar'), '专注'); await tap(unchangedPage, '设置')
   await writes(unchangedPage, true)
   await unchangedPage.getByRole('switch', { name: '到时提示音', exact: true }).click()
   await unchangedPage.locator('[aria-live="assertive"]').filter({ hasText: '最新更改尚未保存' }).waitFor()
@@ -238,7 +238,7 @@ try {
   await favoritePage.locator('[data-jl-section="favorites"] .jl-empty').waitFor()
   await quoteRow(favoritePage).waitFor({ state: 'detached' })
   check('Confirmed cancellation clears its text snapshot and keeps a versioned tombstone', (await snapshot(favoritePage)).quoteFavorites[0].text === '')
-  await tap(favoritePage, '专注'); await useTool(favoritePage, '给我一句鼓励'); await tap(favoritePage, '收藏这句')
+  await tap(favoritePage.locator('.tab-bar'), '专注'); await useTool(favoritePage, '给我一句鼓励'); await tap(favoritePage, '收藏这句')
   await button(favoritePage, '取消收藏这句').waitFor()
   await tap(favoritePage, '收到鼓励了'); await tap(favoritePage, '记录'); await favoritePage.getByRole('tab', { name: '收藏', exact: true }).click()
   const peer = await newPage(favoriteContext, url)

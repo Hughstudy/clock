@@ -66,7 +66,9 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
   reducedMotion, canEdit, saveState, timerPending = false, favorites, onTaskChange, systemNoticeSummary = null, systemNotices, dispatch, onSettings, onOpenRecords }: Props) {
   const [task, setTask] = useState<Panel>(null)
   const choice = useDurationChoice(defaultsIntent)
-  const [restChoice, setRestChoice] = useState<RestPhase | null>(null)
+  const [restChoice, setRestChoice] = useState<number | null>(null)
+  const [restKind, setRestKind] = useState<RestPhase | null>(null)
+  const durationMode = useRef<'focus' | 'rest'>('focus')
   const [draft, setDraft] = useState('')
   const remainingEdit = useRef<RemainingEdit | null>(null)
   const [message, setMessage] = useState('')
@@ -88,9 +90,12 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
   const preparingRest = ready && view.isBreak && !focusResult
   const readyFocus = ready && !view.isBreak && !focusResult
   const isRest = ready ? preparingRest : view.isBreak
-  const restPhase: RestPhase = restChoice ?? (view.phase === 'longBreak' ? 'longBreak' : 'shortBreak')
-  const restMinutes = restPhase === 'longBreak' ? view.longBreakMinutes : view.shortBreakMinutes
+  const restPhase: RestPhase = restKind ?? (view.phase === 'longBreak' ? 'longBreak' : 'shortBreak')
+  const restMinutes = restChoice ?? (restPhase === 'longBreak' ? view.longBreakMinutes : view.shortBreakMinutes)
   const focusMinutes = choice.picked ?? view.nextFocusMinutes
+  const restRange = { min: spec.timer.durationsMinutes.shortBreak.min, max: spec.timer.durationsMinutes.longBreak.max }
+  const durationRange = durationMode.current === 'rest' ? restRange : view.focusMinutesRange
+  const preparedMinutes = isRest ? restMinutes : focusMinutes
   const frame = companion.feedback.frame
   const requested = frame.placement === 'requested' ? frame.encouragement : null
   // A temporary editor or confirmation covers requested speech. The feedback owner keeps its
@@ -111,10 +116,10 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
   useEffect(() => {
     if (!view.sessionId) return
     choice.clear()
-    setRestChoice(null)
+    setRestKind(null)
     if (task === 'duration') setTask(null)
   }, [view.sessionId])
-  useEffect(() => { setRestChoice(null) }, [focusResult?.sessionId])
+  useEffect(() => { setRestChoice(null); setRestKind(null) }, [view.shortBreakMinutes, view.longBreakMinutes])
 
   useLayoutEffect(() => {
     const returning = previousPanel.current !== panel && (!panel || panel === 'encouragement')
@@ -147,12 +152,14 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
     if (next !== 'encouragement' && !requested) companion.dismiss()
     if (next === 'thought') {
       setTask(null)
-      if (thoughts.hasDraft) thoughts.writeAnother()
       thoughts.openNew()
       return
     }
     if (next === 'end') confirming.current = view.sessionId
-    if (next === 'duration') setDraft(String(focusMinutes))
+    if (next === 'duration') {
+      durationMode.current = isRest || !!focusResult ? 'rest' : 'focus'
+      setDraft(String(durationMode.current === 'rest' ? restMinutes : focusMinutes))
+    }
     if (next === 'encouragement') companion.request()
     setTask(next === 'encouragement' ? null : next)
   }
@@ -178,8 +185,15 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
   const keepPanelFocus = (event: MouseEvent<HTMLElement>) => {
     if (event.detail === 0) event.currentTarget.closest('.focus-panel')?.querySelector<HTMLElement>('.focus-panel__header button')?.focus({ preventScroll: true })
   }
-  const pick = choice.pick
-  const startRest = () => dispatch({ type: 'startBreak', phase: restPhase })
+  // Keep the stored short/long phase for compatibility and cadence. The preparation UI
+  // offers one rest ruler, and uses the existing longer range only when it needs it.
+  const startRest = () => dispatch({ type: 'startBreak', phase: restMinutes > spec.timer.durationsMinutes.shortBreak.max ? 'longBreak' : restPhase, durationMinutes: restMinutes })
+  const prepareMode = (mode: 'focus' | 'rest') => {
+    if (!ready || !canEdit || timerPending) return
+    if (mode === 'focus' && view.isBreak) { setRestChoice(restMinutes); setRestKind(restPhase) }
+    close()
+    dispatch({ type: 'prepare', phase: mode === 'focus' ? 'focus' : restPhase })
+  }
   const toggle = async () => {
     if (paused) {
       setTask(null)
@@ -216,10 +230,10 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
     : ready ? formatClock((preparingRest ? restMinutes : focusMinutes) * 60000) : formatClock(view.remainingMs)
   const tone = focusResult ? 'done' : paused ? 'paused' : isRest ? 'rest' : 'focus'
 
-  const duration = validateDurationDraft(draft, view.focusMinutesRange.min, view.focusMinutesRange.max)
-  const pickerAvailable = active && readyFocus && canEdit && !timerPending
-  const clockEditable = readyFocus || !ready
-  const clockPanel = readyFocus ? 'duration' : 'remaining'
+  const duration = validateDurationDraft(draft, durationRange.min, durationRange.max)
+  const pickerAvailable = active && ready && canEdit && !timerPending
+  const clockEditable = (ready && !focusResult) || !ready
+  const clockPanel = ready ? 'duration' : 'remaining'
   useEffect(() => { if (!pickerAvailable && task === 'duration') setTask(null) }, [task, pickerAvailable])
 
   // The companion's passing line steps aside while a local panel has the space.
@@ -247,7 +261,7 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
   const focusTarget = view.totalMs % 60000 === 0 ? copy.target(view.totalMs / 60000) : `目标 ${formatClock(view.totalMs)}`
   const statusLine = focusResult
     ? `${copy.focusElapsed} ${formatMinutes(focusResult.elapsedMs)} · ${focusResult.saved ? copy.savedRecord : copy.unsavedRecord}`
-    : preparingRest ? `${PHASE_LABELS[restPhase]} · ${copy.ready}`
+    : preparingRest ? '准备休息'
     : ready ? null
     : `${PHASE_LABELS[view.phase]} · ${paused ? copy.paused : copy.running}${view.isBreak ? '' : ` · ${focusTarget}`}`
 
@@ -282,17 +296,18 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
     <div key="status" className="fp-status" data-running={!ready}>
           {readyFocus && restEnded && <span>{copy.restElapsed} {formatMinutes(restEnded.elapsedMs)}</span>}
           {!readyFocus && <span>{statusLine}{!ready && !view.isBreak && view.step && <span className="fp-current-step" title={view.step}> · {copy.stepPrefix}{view.step}</span>}</span>}
-          {(preparingRest || focusResult) && <select className="fp-rest-choice" aria-label="休息时长" value={restPhase}
-            disabled={!canEdit || timerPending} onChange={e => setRestChoice(e.target.value === 'longBreak' ? 'longBreak' : 'shortBreak')}>
-            {(['shortBreak', 'longBreak'] as const).map(phase => <option key={phase} value={phase}>
-              {PHASE_LABELS[phase]} {phase === 'shortBreak' ? view.shortBreakMinutes : view.longBreakMinutes} 分钟</option>)}
-          </select>}
+          {focusResult && <button type="button" className="fp-rest-duration" disabled={!canEdit || timerPending}
+            aria-label={`调整休息时长，当前 ${restMinutes} 分钟`} aria-haspopup="dialog" aria-expanded={panel === 'duration'}
+            onClick={event => show('duration', event.currentTarget)}>
+            休息 {panel === 'duration' && duration.ok ? duration.minutes : restMinutes} 分钟
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m5 15-1 5 5-1L20 8l-4-4zM14 6l4 4"/></svg>
+          </button>}
         </div>
   )
   const controlsRow = (
     <div key="controls" className="fp-controls" role="group" aria-label="计时控制">
           <div className="fp-primary" ref={primaryRef}>
-            <TimerActionButton identity={readyFocus ? identity + '/' + focusMinutes : identity} primary disabled={!canEdit} busy={timerPending} onActivate={primary.run}>
+            <TimerActionButton identity={ready ? identity + '/' + focusMinutes + '/' + restMinutes : identity} primary disabled={!canEdit} busy={timerPending} onActivate={primary.run}>
               {timerPending ? '正在处理…' : primary.label}</TimerActionButton>
           </div>
           <div className="fp-control-secondary">
@@ -302,8 +317,7 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
                 ? <TimerActionButton identity={identity + 'end'} className="pill pill--soft" disabled={!canEdit} busy={timerPending} onActivate={() => dispatch({ type: 'end' })}>{copy.endRest}</TimerActionButton>
                 : <button type="button" className="pill pill--soft" disabled={!canEdit} aria-disabled={timerPending}
                   onClick={event => { if (!timerPending) show('end', event.currentTarget) }}>{uiText('UI05')}</button>
-              : <TimerActionButton identity={identity + 'prepareMode'} className="pill pill--soft" disabled={!canEdit} busy={timerPending}
-                onActivate={() => dispatch({ type: 'prepare', phase: preparingRest ? 'focus' : restPhase })}>{preparingRest ? copy.focusMode : copy.restMode}</TimerActionButton>}
+              : <span className="fp-end-placeholder" aria-hidden="true" />}
           </div>
         </div>
   )
@@ -313,9 +327,13 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
       <div ref={sceneBox} className="fp-scene" data-setting={setting} data-chrome={chrome.away ? 'away' : 'shown'}
         onClick={event => { if (chrome.away && !(event.target as Element).closest('[data-touch-kind], [data-scene-book-trigger]')) chrome.callOut() }}>
         <div className="fp-top" {...awayAttrs}>
-          <h1>专注</h1>
+          <h1 className="sr-only">专注计时</h1>
+          <div className="fp-modes" role="group" aria-label="计时模式">
+            <button type="button" aria-pressed={!isRest} disabled={!canEdit || timerPending || (!ready && isRest)} onClick={() => prepareMode('focus')}>专注</button>
+            <button type="button" aria-pressed={isRest} disabled={!canEdit || timerPending || (!ready && !isRest)} onClick={() => prepareMode('rest')}>休息</button>
+          </div>
           {paused && <button ref={toolsButton} type="button" className="pill pill--glass fp-tools-opener"
-            aria-haspopup="dialog" aria-expanded={panel === 'tools'} aria-controls={panel === 'tools' ? 'focus-pause-tools' : undefined}
+            aria-label="专注工具" aria-haspopup="dialog" aria-expanded={panel === 'tools'} aria-controls={panel === 'tools' ? 'focus-pause-tools' : undefined}
             onClick={event => { if (panel === 'tools') close(); else show('tools', event.currentTarget) }}>专注工具</button>}
           <button type="button" className="pill pill--glass pill--icon" onClick={onSettings} aria-label="设置">
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M5 4v16M12 4v16M19 4v16"/><path d="M2 8h6M9 15h6M16 9h6" strokeWidth="3.4"/></svg>
@@ -335,7 +353,7 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
         <span aria-hidden="true" className="fp-clock-phase">{focusResult ? copy.focusEndedTitle : ready ? (isRest ? '准备休息' : copy.prepareFocus) : paused ? copy.paused : isRest ? '休息中' : '专注中'}{!ready && !view.isBreak && ` · ${focusTarget}`}</span>
         <p className="fp-digits" {...(ready ? {} : { role: 'timer', 'aria-label': `${PHASE_LABELS[view.phase]}还剩${spokenClock(view.remainingMs)}` })}>
           {clockEditable ? <button key={view.sessionId ?? 'preparation'} type="button" className="fp-clock-trigger"
-            aria-label={readyFocus ? `调整专注时长，当前 ${focusMinutes} 分钟` : `${copy.remainingTitle(isRest)}，还剩 ${spokenClock(view.remainingMs)}`}
+            aria-label={ready ? `调整${isRest ? '休息' : '专注'}时长，当前 ${preparedMinutes} 分钟` : `${copy.remainingTitle(isRest)}，还剩 ${spokenClock(view.remainingMs)}`}
             disabled={!active || !canEdit || timerPending} tabIndex={panel === clockPanel ? -1 : undefined} aria-haspopup="dialog" aria-expanded={panel === clockPanel}
             onClick={event => { event.stopPropagation(); if (panel !== clockPanel) show(clockPanel, event.currentTarget) }}>
               {panel === 'duration' && duration.ok ? formatClock(duration.minutes * 60000) : digits}
@@ -344,32 +362,30 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
         {!readableLayout && !ready && !view.isBreak && view.step && <div className="fp-step">
           <p aria-hidden="true" className="fp-step__current" title={view.step}>{copy.stepPrefix}{view.step}</p>
         </div>}
-        {panel === 'duration' && pickerAvailable && <FocusPanel title={titles.duration} anchor={opener.current}
+        {panel === 'duration' && pickerAvailable && <FocusPanel title={durationMode.current === 'rest' ? '调整休息时长' : titles.duration} anchor={opener.current} presentation="ruler"
           onClose={close} closeLabel={copy.cancel}>
-          <DurationRuler draft={draft} minutes={focusMinutes} {...view.focusMinutesRange}
-            onChange={setDraft} onApply={value => { pick(value); close() }} />
+          <DurationRuler compact label={`${durationMode.current === 'rest' ? '休息' : '专注'}时长刻度尺`} draft={draft}
+            minutes={durationMode.current === 'rest' ? restMinutes : focusMinutes} {...durationRange}
+            onChange={setDraft} onApply={value => { if (durationMode.current === 'rest') setRestChoice(value); else choice.pick(value); close() }} />
           {pending && <p className="fp-hint fp-hint--error">{copy.pending}
             <button type="button" className="text-action" onClick={() => dispatch({ type: 'retrySave' })}>{copy.retry}</button></p>}
         </FocusPanel>}
         {panel === 'remaining' && remainingEdit.current && <RemainingTimeEditor opened={remainingEdit.current}
           view={view} anchor={sceneBox.current?.querySelector('.fp-digits') ?? null} canEdit={canEdit} onClose={close} dispatch={dispatch} />}
-        {panel && panel !== 'tools' && panel !== 'duration' && panel !== 'remaining' && panel !== 'encouragement' && panel !== 'end' && <FocusPanel key={panel} title={titles[panel]} onClose={close} timerSummary={timerSummary}
-          closeLabel={!ready && !view.isBreak ? uiText(view.step ? 'UI16' : 'UI17') : '返回'}>
+        {panel && panel !== 'tools' && panel !== 'duration' && panel !== 'remaining' && panel !== 'encouragement' && panel !== 'end' && <FocusPanel key={panel} title={titles[panel]} onClose={close}
+          {...(panel === 'thought' ? { presentation: 'note' as const, anchor: primaryRef.current, quietTitle: true } : { timerSummary })}
+          closeLabel={panel === 'thought' ? '收起记录，保留草稿' : !ready && !view.isBreak ? uiText(view.step ? 'UI16' : 'UI17') : '返回'}>
           {panel === 'message' && <p className="fp-full-message" tabIndex={-1} data-initial-focus>{message}</p>}
           {panel === 'thoughts' && <ul className="fp-session-list">{linkedThoughts.map((note, index) => <li key={note.id} data-thought-id={note.id}>
             <p>{note.text || `标记 ${index + 1}`}{thoughts.pendingIds.has(note.id) && <span> · 更改待确认</span>}</p>
             <button type="button" className="pill pill--soft" disabled={!canEdit || thoughts.pendingIds.has(note.id)} onClick={event => edit(note.id, event.currentTarget)}>
               {note.text ? copy.edit : copy.supplement}</button>
           </li>)}</ul>}
-          {panel === 'thought' && <>
-            {!!linkedThoughts.length && !thoughts.isExisting && <details className="fp-linked">
-              <summary>{copy.sessionThoughts}（{linkedThoughts.length}）</summary>
-              <ul>{linkedThoughts.map((note, index) => <li key={note.id} data-thought-id={note.id}><span>{note.text || `标记 ${index + 1}`}</span>
-                <button type="button" className="text-action" disabled={!canEdit || thoughts.pendingIds.has(note.id)} onClick={e => edit(note.id, e.currentTarget)}>
-                  {note.text ? copy.edit : copy.supplement}</button></li>)}</ul>
-            </details>}
-            <ThoughtPanel thoughts={thoughts} canEdit={canEdit} />
-          </>}
+          {panel === 'thought' && <ThoughtPanel compact thoughts={thoughts} canEdit={canEdit} onReview={() => {
+            if (thoughts.conflict) return
+            close()
+            onOpenRecords()
+          }} />}
           {panel === 'status' && <div className="fp-save-details" data-status-actions>
             <p tabIndex={-1} data-initial-focus>{pending ? copy.pending : noteStatus?.text ?? (saveState === 'memory-only' ? '本次更改仅保留在当前页面，关闭后可能丢失。' : saveState === 'read-only' ? '当前数据暂时无法写入。' : '当前没有待处理的保存问题。')}</p>
             {thoughts.latestMarkerId && <button type="button" className="pill pill--soft" disabled={!canEdit}

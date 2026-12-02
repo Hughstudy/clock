@@ -8,3 +8,18 @@
 .thought-switch { display: grid; gap: 8px; inline-size: 100%; padding-block: .5rem; }
 .thought-switch p { margin: 0; }
 .thought-switch .btn { inline-size: 100%; min-inline-size: 0; min-block-size: 44px; white-space: normal; overflow-wrap: anywhere; }
+
+/* The Focus note has one writing area and two small actions. Keep these overrides
+   scoped to its compact variant so the Records editor retains its full form. */
+.home .focus-panel[data-layout] .thought-form.thought-form--compact { padding: 0; border: 0; border-radius: 0; background: transparent; gap: 8px; }
+.home .focus-panel[data-layout] .thought-form.thought-form--compact textarea { min-block-size: 96px; padding: 10px 0;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none; resize: none; font-size: max(1rem, 16px); line-height: 1.6; }
+.home .focus-panel[data-layout] .thought-form.thought-form--compact textarea::placeholder { color: var(--muted); }
+.home .focus-panel[data-layout] .thought-form.thought-form--compact .thought-form-actions { display: flex; flex-wrap: wrap;
+  align-items: center; justify-content: flex-end; gap: 8px; margin-block-start: 0; }
+.home .focus-panel[data-layout] .thought-form.thought-form--compact .thought-review { margin-inline-end: auto;
+  min-block-size: 44px; padding: 0 4px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: .875rem; }
+.home .focus-panel[data-layout] .thought-form.thought-form--compact .btn-primary { inline-size: auto; min-inline-size: 70px;
+  min-block-size: 44px; padding: 0 16px; border-radius: 12px; background: #e4eff4; color: var(--whale-deep); font-size: .875rem; box-shadow: none; }
+.home .focus-panel[data-layout] .thought-form.thought-form--compact .btn-primary:disabled { opacity: .45; background: #e4eff4; box-shadow: none; }
+.home .focus-panel[data-layout] .thought-form.thought-form--compact .btn-secondary { flex-basis: 100%; }

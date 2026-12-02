@@ -8,10 +8,10 @@
   color: var(--ink);
   background: var(--paper);
   border: 1px solid var(--cream-line);
-  border-radius: 20px;
-  box-shadow: 0 5px 22px #56422b28;
+  border-radius: 16px;
+  box-shadow: 0 3px 14px #56422b14;
 }
-.fp-pause-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+.home .fp-pause-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
 .home .fp-pause-tools button {
   min-inline-size: 44px;
   min-block-size: 44px;
@@ -22,13 +22,18 @@
   color: var(--ink);
   font: inherit;
   font-size: .8125rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.35;
 }
-.fp-pause-actions button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
-.fp-pause-actions svg { flex: none; color: var(--whale-deep); }
+.home .fp-pause-actions button { display: inline-flex; flex: 0 1 auto; align-items: center; justify-content: center; gap: 7px;
+  inline-size: max(92px, 5.75rem); max-inline-size: 100%; padding: 8px 10px; border: 1px solid #d7cdbc; border-radius: 11px; font-size: .875rem; }
+.home .fp-pause-actions button span { min-inline-size: 0; overflow-wrap: anywhere; }
+.home .fp-pause-actions svg { flex: none; color: var(--whale-deep); }
+.home .fp-pause-actions .fp-pause-record { background: #fff9ed; }
+.home .fp-pause-record svg { color: #8b6b4a; }
+.home .fp-pause-actions .fp-pause-encouragement { background: #eaf3f7; border-color: #bdced8; }
+.home .fp-pause-actions .fp-pause-marker { inline-size: 44px; min-inline-size: 44px; padding: 10px; border-color: transparent; background: transparent; }
 .home .fp-pause-tools button:active, .home .fp-pause-tools [aria-pressed='true'] { background: var(--whale-soft); }
-.fp-pause-footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; border-top: 1px solid var(--cream-line); }
-.fp-pause-footer button:last-child { margin-inline-start: auto; }
-.home[data-layout='readable'] .fp-pause-actions { grid-template-columns: 1fr; }
-.home[data-layout='readable'] .fp-pause-actions button { flex-direction: row; justify-content: flex-start; text-align: start; gap: 8px; }
+.home .fp-pause-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 6px; margin-block-start: 2px; }
+.home .fp-pause-footer button { max-inline-size: 100%; color: var(--muted); overflow-wrap: anywhere; }
+.home .fp-pause-footer button:last-child { margin-inline-start: auto; }

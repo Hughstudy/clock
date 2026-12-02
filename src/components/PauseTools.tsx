@@ -113,10 +113,12 @@ export function PauseTools({ anchor, requested, canEdit, count, onClose, onAsk, 
   return <div id="focus-pause-tools" ref={surface} className="fp-pause-tools" role="dialog" aria-label="专注工具"
     onKeyDown={event => { if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault() }}>
     <div className="fp-pause-actions">
-      <button type="button" aria-pressed={requested} onClick={event => onAsk(event.currentTarget)}><Icon kind="ask"/>{uiText('UI19')}</button>
-      <button type="button" disabled={!canEdit} onClick={onMark}>
-        <Icon kind="mark"/>{copy.mark}</button>
-      <button type="button" disabled={!canEdit} onClick={event => onWrite(event.currentTarget)}><Icon kind="write"/>{copy.write}</button>
+      <button type="button" className="fp-pause-record" aria-label={copy.write} disabled={!canEdit}
+        onClick={event => onWrite(event.currentTarget)}><Icon kind="write"/><span>记录</span></button>
+      <button type="button" className="fp-pause-encouragement" aria-label={uiText('UI19')} aria-pressed={requested}
+        onClick={event => onAsk(event.currentTarget)}><Icon kind="ask"/><span>鼓励</span></button>
+      <button type="button" className="fp-pause-marker" aria-label={copy.mark} disabled={!canEdit} onClick={onMark}>
+        <Icon kind="mark"/></button>
     </div>
     <div className="fp-pause-footer">
       {count > 0 && <button type="button" onClick={event => onRead(event.currentTarget)}>{copy.sessionThoughts}（{count}）</button>}

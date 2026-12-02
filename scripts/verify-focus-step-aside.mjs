@@ -139,10 +139,10 @@ async function behaviour(browser, url, label, viewport) {
   await reader.waitFor({ state: 'detached' })
   await showFocusTools(page)
   await tap(page, '记下想法')
-  await button(page, '回到计时').waitFor()
+  await button(page, '收起记录，保留草稿').waitFor()
   await page.clock.fastForward(30000)
   check(`${label} ${name}: an open note holds the card`, await page.locator('.home[data-chrome="shown"]').count() === 1)
-  await tap(page, '回到计时')
+  await tap(page, '收起记录，保留草稿')
   await page.clock.fastForward(9000)
   check(`${label} ${name}: closing the editor holds the card until explicit resume`,
     await running(page) === 'paused' && await page.locator('.home[data-chrome="shown"]').count() === 1)
