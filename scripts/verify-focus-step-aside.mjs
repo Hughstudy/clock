@@ -259,6 +259,8 @@ async function everyScene(browser, url, label, viewport) {
       const snapshot = JSON.parse(localStorage.getItem(key))
       const session = snapshot.timer.session
       snapshot.timer.phase = scene.startsWith('R') ? 'shortBreak' : 'focus'
+      // This geometry fixture changes activities independently of a real reading session.
+      delete session.reading
       session.scene = { ...session.scene, sceneId: scene }
       session.durationMs = 1500000
       session.deadline = Date.now() + session.durationMs * (1 - progress)
@@ -270,6 +272,7 @@ async function everyScene(browser, url, label, viewport) {
     await page.clock.runFor(900)
     await page.waitForTimeout(520)
     const shown = await readScene(page)
+    assert.equal(await page.locator('.fp-plate').getAttribute('data-attention'), 'false', `${scene} at ${progress}: the fixture must not trigger a data repair or pending-save notice`)
     await page.clock.fastForward(4300)
     await home(page, 'away')
     await page.waitForTimeout(520)
