@@ -15,14 +15,16 @@ The parser validates IDs, versions, states, facts and tags, rejects markup/dupli
 | Event | Optional phrase | Preconditions |
 | --- | --- | --- |
 | Initial ready-page entry | RET | Existing saved focus participation/record or rest memory; visible, saved, enabled, no active session, no standing focus result; at most once after successful initial recovery per mount; any intervening interaction cancels it |
-| Focus start | STA | Committed running focus |
+| Focus start | STA | A genuinely new, saved running focus; node copy enabled and surface available; deduplicated event, with no requested reader. This event bypasses the previous automatic cooldown, not these prerequisites |
 | Focus end | END / ZER | Committed ready result, actual nonnegative elapsed; zero also needs saved participation |
 | Rest start | BRK | Committed running rest |
 | Pause/resume, note save, rest end | None | Functional status only; existing semantic animation cues remain independent |
 | Explicit request/change | Selected ASK category | User request; a new request defaults to ASKG; reading never auto-rotates |
 | Tick, restore, synchronization, navigation | None | Restore facts without replaying missed speech or consuming a random draw |
 
-Automatic selection shares one 30-second cooldown, updated only when an eligible line is selected for an available surface. Hidden pages and covered local panels consume the operation without consuming a draw/cooldown or queuing speech. Explicit support bypasses this cooldown. Automatic text leaves when navigation, a local panel, technical trouble or Focus chrome takes over; calling the card back never replays it. Requested text survives temporary editing and confirmation, and errors remain truthful.
+RET, END, ZER and BRK share a 30-second cooldown. A legitimate saved `focus-started` event can select STA despite the prior automatic timestamp, so ending and starting another focus promptly does not suppress the new start line. This bypass does not override node-copy preferences, visibility, covered panels, requested reading, persistence facts or event deduplication. Repeated delivery, restoration and failed or pending starts do not become new speaking opportunities.
+
+Selecting an eligible automatic line on an available surface still updates `lastAutomaticAt`, including STA. An immediate END, ZER or BRK therefore remains subject to the new 30-second interval. Hidden pages and covered local panels consume the operation without consuming a draw/cooldown or queuing speech. Explicit support bypasses the interval. Automatic text leaves when navigation, a local panel, technical trouble or Focus chrome takes over; calling the card back never replays it. Requested text survives temporary editing and confirmation, and errors remain truthful.
 
 The host keeps this memory above navigation. Event IDs deduplicate logical results; a failed operation can succeed once on retry without a new ID. Initial greeting is presentation only and writes no timer, scene, reward or history state.
 

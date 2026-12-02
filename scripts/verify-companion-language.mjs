@@ -144,6 +144,71 @@ try {
     check(`${width}: pausing rest keeps factual feedback only`, await speech(page).count() === 0)
     await context.close()
   }
+  {
+    const context = await browser.newContext({ viewport: { width: 375, height: 812 }, reducedMotion: 'reduce', hasTouch: true })
+    const page = await context.newPage()
+    page.setDefaultTimeout(6000)
+    page.on('pageerror', e => errors.push(e.message))
+    page.on('console', e => { if (e.type() === 'error') errors.push(e.text()) })
+    await page.clock.install({ time: new Date('2026-12-02T09:00:00Z') })
+    await page.goto(url)
+    await button(page, '开始专注').waitFor()
+    const beganAt = await page.evaluate(() => Date.now())
+    const sessions = new Set()
+    let previous = null
+    for (let index = 0; index < 3; index++) {
+      await button(page, '开始专注').click()
+      await button(page, '暂停专注').waitFor()
+      await speech(page).waitFor({ state: 'attached' })
+      await frames(page)
+      const text = await speech(page).innerText()
+      const started = await snapshot(page)
+      sessions.add(started.timer.session.id)
+      const readable = await page.locator('.fp-head-speech[data-visible="true"]').isVisible() || await page.locator('.fp-node-text').isVisible()
+      check(`Rapid start ${index + 1} speaks a reachable STA phrase for its own session without adjacent repetition`,
+        belongs('STA', text) && text !== previous && readable && sessions.size === index + 1 && started.participations.length === index + 1)
+      previous = text
+      await page.clock.fastForward(1000)
+      check(`Rapid start ${index + 1} does not rotate its phrase on countdown ticks`,
+        await speech(page).innerText() === text && (await snapshot(page)).timer.session.id === started.timer.session.id)
+      if (index === 1) await page.screenshot({ path: path.join(output, 'rapid-second-start-375.png') })
+      await endFocus(page)
+      const ended = await snapshot(page)
+      check(`Rapid end ${index + 1} records once without adding another automatic line`,
+        !ended.timer.session && ended.records.filter(record => record.sessionId === started.timer.session.id).length === 1 && await speech(page).count() === 0)
+    }
+    check('All three genuine starts occurred within the shared 30-second interval', await page.evaluate(() => Date.now()) - beganAt < 30_000)
+    await page.clock.fastForward(31_000)
+    check('Waiting past the cooldown does not replay a suppressed ending line', await speech(page).count() === 0 && !(await snapshot(page)).timer.session)
+
+    await button(page, '计时休息').click()
+    await button(page, '暂停休息').waitFor()
+    await button(page, '结束休息').click()
+    await button(page, '开始专注').waitFor()
+    await page.reload()
+    await speech(page).waitFor({ state: 'attached' })
+    check('A returning ready page still greets from RET', belongs('RET', await speech(page).innerText()))
+    await button(page, '开始专注').click()
+    await button(page, '暂停专注').waitFor()
+    await speech(page).waitFor({ state: 'attached' })
+    check('Starting immediately after a return greeting still speaks a start phrase', belongs('STA', await speech(page).innerText()))
+    await page.screenshot({ path: path.join(output, 'greeting-then-start-375.png') })
+    await endFocus(page)
+    await button(page, '设置').click()
+    await page.getByRole('switch', { name: '节点鼓励', exact: true }).uncheck()
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('whale-focus:snapshot')).settings.encouragementEnabled === false)
+    await button(page, '回到专注').click()
+    await button(page, '开始专注').click()
+    await button(page, '暂停专注').waitFor()
+    await page.clock.fastForward(1000)
+    check('An explicit off preference still suppresses start encouragement', await speech(page).count() === 0)
+    await button(page, '暂停专注').click()
+    await button(page, '给我一句鼓励').click()
+    await page.locator('.fp-reader-quote:visible').waitFor()
+    check('Requested encouragement still works while automatic encouragement is off',
+      belongs('ASKG', await page.locator('.fp-reader-quote:visible').innerText()) && (await snapshot(page)).timer.session.status === 'paused')
+    await context.close()
+  }
   for (const width of [320, 375, 430]) {
     const context = await browser.newContext({ viewport: { width, height: 812 }, reducedMotion: 'reduce', hasTouch: true })
     await context.addInitScript(seed => {

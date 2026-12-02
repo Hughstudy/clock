@@ -323,7 +323,9 @@ export function transitionFeedback(memory: FeedbackMemory, event: FeedbackEvent,
   const enabled = options.nodeEncouragement ?? DEFAULT_FEEDBACK_OPTIONS.nodeEncouragement
   if (!pool || (!enabled && !requested)) return result(true)
   if (['paused', 'resumed', 'note-saved', 'break-ended'].includes(event.kind)) return result(true)
-  if (!requested && memory.lastAutomaticAt !== null && event.atMs - memory.lastAutomaticAt < cooldownMs) return result(true)
+  // A genuinely new focus deserves its own start response, even just after a greeting
+  // or another session. Delivery deduplication and saved/visible eligibility still apply.
+  if (!requested && event.kind !== 'focus-started' && memory.lastAutomaticAt !== null && event.atMs - memory.lastAutomaticAt < cooldownMs) return result(true)
   const chosen = choose(pool, facts, companionState, memory, catalog, context)
   if (chosen) {
     frame.encouragement = chosen.entry

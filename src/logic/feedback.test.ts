@@ -149,18 +149,21 @@ describe('rotation, silence and one-result-per-action', () => {
     expect(reduce(event({ kind: 'encouragement-requested' }, 'next'), ready, tired.state).frame.encouragement?.pool).toBe('ASKG')
   })
 
-  it('shares the automatic cooldown across entry, focus and rest without postponing any phrase', () => {
+  it('answers a new focus after a greeting while keeping subsequent automatic events on the shared cooldown', () => {
     const entry = reduce(event({ kind: 'ready-entered' }), { ...ready, returningReady: true })
     const start = reduce(event({ kind: 'focus-started' }, 'start', 1000), running, entry.state)
-    expect(start.frame.encouragement).toBeNull()
-    expect(start.state.lastAutomaticAt).toBe(0)
-    expect(start.state.randomState).toBe(entry.state.randomState)
-    const end = reduce(event({ kind: 'focus-ended', elapsedMs: 29_000, reason: 'manual' }, 'end', 30_000), ready, start.state)
+    expect(start.frame.encouragement?.pool).toBe('STA')
+    expect(start.state.lastAutomaticAt).toBe(1000)
+    expect(start.state.randomState).not.toBe(entry.state.randomState)
+    const earlyEnd = reduce(event({ kind: 'focus-ended', elapsedMs: 29_000, reason: 'manual' }, 'early-end', 30_000), ready, start.state)
+    expect(earlyEnd.frame.encouragement).toBeNull()
+    expect(earlyEnd.state.lastAutomaticAt).toBe(1000)
+    const end = reduce(event({ kind: 'focus-ended', elapsedMs: 30_000, reason: 'manual' }, 'end', 31_000), ready, start.state)
     expect(end.frame.encouragement?.pool).toBe('END')
-    const rest = reduce(event({ kind: 'break-started' }, 'rest', 30_001), { ...running, phase: 'break' }, end.state)
+    const rest = reduce(event({ kind: 'break-started' }, 'rest', 31_001), { ...running, phase: 'break' }, end.state)
     expect(rest.frame.encouragement).toBeNull()
-    expect(reduce(event({ kind: 'reconcile' }, 'tick', 60_001), { ...running, phase: 'break' }, rest.state).frame.encouragement).toBeNull()
-    expect(reduce(event({ kind: 'encouragement-requested' }, 'ask', 30_002), ready, rest.state).frame.encouragement?.pool).toBe('ASKG')
+    expect(reduce(event({ kind: 'reconcile' }, 'tick', 61_001), { ...running, phase: 'break' }, rest.state).frame.encouragement).toBeNull()
+    expect(reduce(event({ kind: 'encouragement-requested' }, 'ask', 31_002), ready, rest.state).frame.encouragement?.pool).toBe('ASKG')
   })
 
   it('keeps pause, resume, notes and rest end factual and quiet', () => {

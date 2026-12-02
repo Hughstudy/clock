@@ -87,6 +87,42 @@ describe('committed companion event mapping', () => {
 })
 
 describe('feedback host lifecycle', () => {
+  it('answers each rapidly restarted saved focus once without rotating for duplicate starts or ticks', () => {
+    let snapshot = createSnapshot(spec)
+    let host = render(input(snapshot))
+    let previousPhrase: string | undefined
+    for (let index = 0; index < 3; index++) {
+      const sessionId = `focus-${index}`
+      const now = T0 + index * 2000
+      const action = { type: 'startFocus' as const, sessionId, timeZone: 'Asia/Singapore', durationMinutes: 5 }
+      const started = commit(snapshot, action, now)
+      const current = input(started.snapshot, started.event)
+      host = updateFeedbackHost(host, current, feedbackCatalog, now)
+      const phrase = host.feedback.frame.encouragement
+      expect(phrase?.pool).toBe('STA')
+      expect(phrase?.id).not.toBe(previousPhrase)
+      expect(host.feedback.state.lastAutomaticAt).toBe(now)
+      expect(started.snapshot.participations).toHaveLength(index + 1)
+      expect(updateFeedbackHost(host, current, feedbackCatalog, now + 1)).toBe(host)
+      previousPhrase = phrase?.id
+
+      const duplicate = commit(started.snapshot, { ...action, sessionId: 'extra' }, now + 100)
+      expect(duplicate.event.kind).toBe('reconcile')
+      const unchanged = updateFeedbackHost(host, input(duplicate.snapshot, duplicate.event), feedbackCatalog, now + 100)
+      expect(unchanged.feedback.frame.encouragement).toEqual(phrase)
+      expect(unchanged.feedback.state.randomState).toBe(host.feedback.state.randomState)
+      expect(unchanged.feedback.announcement).toBeNull()
+      expect(duplicate.snapshot.timer.session?.id).toBe(sessionId)
+      expect(duplicate.snapshot.participations).toHaveLength(index + 1)
+
+      const ended = commit(duplicate.snapshot, { type: 'end', sessionId }, now + 1000)
+      host = updateFeedbackHost(unchanged, input(ended.snapshot, ended.event), feedbackCatalog, now + 1000)
+      expect(host.feedback.frame.encouragement).toBeNull()
+      expect(ended.snapshot.records).toHaveLength(index + 1)
+      snapshot = ended.snapshot
+    }
+  })
+
   it.each(['restore', 'sync'] as const)('suppresses start/end copy and announcements during %s', (origin) => {
     const running = start()
     const ended = commit(running.snapshot, { type: 'reconcile' }, T0 + 400_000, true, origin)
