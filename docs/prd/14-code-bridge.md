@@ -69,7 +69,7 @@ PRD章节号用于找到规则，代码路径与函数用于找到实现入口�
 
 | 功能与PRD入口 | 代码入口与关键构造 | 实现方式与边界 | 验证入口 |
 | --- | --- | --- | --- |
-| M01 准备与时长，3.1／A.1／RULE-START、RULE-DURATION | [HomeScreen][home]、[useDurationChoice][duration-choice]、[DurationRuler][ruler]、[useDurationRuler][ruler-hook]；`nextFocusMinutes` | 准备值与设置默认分开；用时长只准备，明确开始才创建会话；当前采用数字／铅笔打开刻度尺 | `prepare.test.ts`、`settings.test.ts`；`verify-focus-interactions.mjs` |
+| M01 准备与时长，3.1／A.1／RULE-START、RULE-DURATION | [HomeScreen][home]、[useDurationChoice][duration-choice]、[DurationRuler][ruler]、[useDurationRuler][ruler-hook]；`nextFocusMinutes` | 准备值与设置默认分开，刻度尺勾选只改值；结束后主钟面直接编辑下一段专注，明确“开始专注”一次调用原开始命令，原结果留在状态行。休息尺独立，不覆盖专注值 | `prepare.test.ts`、`settings.test.ts`；`verify-focus-interactions.mjs` |
 | M02 计时、结束、恢复，A.1／C.4／C.6 | [timer.ts][timer]的开始／暂停／继续／到期；[app.ts][app]的`applyAction`、`reconcile`；[useClockApp][clock-hook] | 运行段保存截止点，暂停段保存余量；到期先核对，最多结算一段；界面结果与保存结果分开 | `timer.test.ts`、`app.test.ts`、`storage.test.ts`；`scene-e2e.mjs` |
 | M03 想法与草稿，3.2／A.2／C.9.3.4—6 | [useThoughts][thought-hook]、`ThoughtPanel.tsx`、[app.ts][app]、[thoughts.ts][thought-logic]；`ThoughtDraft`、`draftStamp`、`baseRev` | 编辑入口锁定归属；草稿与正式条目分开；保存后继续输入仍保护文字；删除保留短期撤销依据 | `thoughts.test.ts`、`useThoughts.test.ts`；`verify-v35-persistence.mjs` |
 | M04 鼓励与收藏，3.4／A.4／E | `EncouragementReader.tsx`、`useQuoteFavorites.ts`、[favorites契约][favorites]、[反馈规则][feedback] | 一层阅读任务；收藏捕获当时句子身份、版本和文本；取消有删除标识；阅读不改变计时 | `favorites.test.ts`、`feedback.test.ts`；交互与持久化脚本 |

@@ -8,7 +8,7 @@ import { checkDurationRuler } from './check-duration-ruler.mjs'
 import { checkRemainingTime } from './check-remaining-time.mjs'
 
 const output = path.resolve(process.env.FOCUS_REVIEW_OUTPUT || '.preview/refined-interactions')
-const outDir = path.join(output, 'build')
+const outDir = path.resolve(process.env.FOCUS_REVIEW_BUILD_DIR || path.join(output, 'build'))
 const key = 'whale-focus:snapshot'
 const minute = 60_000
 const checks = [], errors = []
@@ -54,7 +54,7 @@ const sceneTextContrast = elements => {
 
 process.env.BASE_PATH = '/clock/'
 await mkdir(output, { recursive: true })
-await build({ build: { outDir } })
+if (!process.env.FOCUS_REVIEW_BUILD_DIR) await build({ build: { outDir } })
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 0 } })
 let browser
 try {
@@ -247,16 +247,19 @@ try {
       await button(resultPage, '结束专注').click()
       await button(resultPage.getByRole('dialog'), '确认结束').click()
     } else await resultPage.clock.fastForward(minute + 100)
-    await button(resultPage, '准备专注').waitFor()
+    await button(resultPage, '开始专注').waitFor()
     const ended = await snapshot(resultPage)
     const records = ended.records.filter(record => record.sessionId === sessionId)
     const receipt = await resultPage.locator('.fp-result').innerText()
-    check(`A ${reason} focus ending stays idle with one real result, a primary focus choice and a quiet optional rest`,
+    check(`A ${reason} ending stays idle with one real receipt and an editable next-focus clock`,
       !ended.timer.session && records.length === 1 && records[0].endReason === reason && records[0].elapsedMs > 0 &&
       (reason !== 'deadline' || records[0].elapsedMs === minute) &&
       await button(resultPage, '计时休息').isVisible() && !await button(resultPage, '开始休息').count() &&
       await resultPage.locator('.fp-primary .btn-primary').count() === 1 &&
-      await button(resultPage, '准备专注').evaluate(element => element.classList.contains('btn-primary')) &&
+      await button(resultPage, '开始专注').evaluate(element => element.classList.contains('btn-primary')) &&
+      !await button(resultPage, '准备专注').count() && await focusTime(resultPage).isVisible() &&
+      await resultPage.locator('.fp-digits').innerText() === '01:00' &&
+      await resultPage.locator('.fp-status .fp-result').count() === 1 &&
       await button(resultPage, '计时休息').evaluate(element => !element.classList.contains('btn-primary')) &&
       !await resultPage.locator('.fp-modes').count() &&
       !await resultPage.getByRole('group', { name: '计时模式', exact: true }).count())
@@ -265,12 +268,15 @@ try {
     await restTime(resultPage).click()
     const resultPicker = resultPage.getByRole('dialog')
     await setPickerMinutes(resultPicker, 90)
+    check(`A ${reason} result's rest preview never changes its next-focus clock or factual receipt`,
+      await resultPicker.getByRole('slider', { name: '休息时长刻度尺' }).getAttribute('aria-valuenow') === '90' &&
+      await resultPage.locator('.fp-digits').innerText() === '01:00' && await resultPage.locator('.fp-result').innerText() === receipt)
     await applyPickerMinutes(resultPicker)
     for (const [width, height, font] of [[320, 568, ''], [375, 812, ''], [430, 932, ''], [320, 568, '125%'], [320, 568, '200%']]) {
       await resultPage.setViewportSize({ width, height })
       await resultPage.evaluate(size => { document.documentElement.style.fontSize = size }, font)
       await resultPage.clock.runFor(350)
-      const targets = [button(resultPage, '准备专注'), button(resultPage, '计时休息'), restTime(resultPage)]
+      const targets = [button(resultPage, '开始专注'), button(resultPage, '计时休息'), restTime(resultPage)]
       let reachable = true
       for (const target of targets) {
         await target.scrollIntoViewIfNeeded()
@@ -306,27 +312,49 @@ try {
     }
     await resultPage.evaluate(() => { document.documentElement.style.fontSize = '' })
     await resultPage.setViewportSize({ width: 375, height: 812 })
-    if (reason === 'manual') {
-      await button(resultPage, '准备专注').click()
-      await button(resultPage, '开始专注').waitFor()
-      check('Preparing focus from a result only prepares; it does not start the next session',
-        !(await snapshot(resultPage)).timer.session && (await snapshot(resultPage)).timer.phase === 'focus')
-    } else {
-      await restTime(resultPage).click()
-      const picker = resultPage.getByRole('dialog')
-      await setPickerMinutes(picker, 11)
-      await applyPickerMinutes(picker)
-      check('Adjusting an optional rest leaves the actual focus result and idle timer intact',
-        !(await snapshot(resultPage)).timer.session && await resultPage.locator('.fp-result').innerText() === receipt &&
-        (await snapshot(resultPage)).records.filter(record => record.sessionId === sessionId).length === 1)
-      await button(resultPage, '计时休息').click()
-      await button(resultPage, '暂停休息').waitFor()
-      const rest = await snapshot(resultPage)
-      check('Choosing a timed rest explicitly starts the selected 11 minutes without changing the focus result',
-        rest.timer.session.durationMs === 11 * minute && rest.timer.phase === 'shortBreak' &&
-        rest.records.filter(record => record.sessionId === sessionId).length === 1)
-    }
+    const nextFocusMinutes = reason === 'manual' ? 7 : 9
+    const restLabel = await restTime(resultPage).innerText()
+    await focusTime(resultPage).click()
+    const focusPicker = resultPage.getByRole('dialog')
+    await setPickerMinutes(focusPicker, nextFocusMinutes)
+    check(`A ${reason} result's focus preview changes only the next-focus clock`,
+      await focusPicker.getByRole('slider', { name: '专注时长刻度尺' }).getAttribute('aria-valuenow') === String(nextFocusMinutes) &&
+      await resultPage.locator('.fp-digits').innerText() === `0${nextFocusMinutes}:00` &&
+      await restTime(resultPage).innerText() === restLabel && await resultPage.locator('.fp-result').innerText() === receipt)
+    await applyPickerMinutes(focusPicker)
+    const prepared = await snapshot(resultPage)
+    check(`Editing the next focus after a ${reason} end leaves the result, stored phase and cadence intact`,
+      !prepared.timer.session && prepared.timer.phase === ended.timer.phase && prepared.timer.completedFocusCount === ended.timer.completedFocusCount &&
+      prepared.records.length === ended.records.length && prepared.restSuggestionSessionId === ended.restSuggestionSessionId &&
+      await resultPage.locator('.fp-result').innerText() === receipt)
+    await button(resultPage, '开始专注').click()
+    await button(resultPage, '暂停专注').waitFor()
+    const started = await snapshot(resultPage)
+    check(`One click after a ${reason} end starts exactly one new focus with the selected ${nextFocusMinutes} minutes`,
+      started.timer.phase === 'focus' && started.timer.session.id !== sessionId && started.timer.session.durationMs === nextFocusMinutes * minute &&
+      started.participations.length === prepared.participations.length + 1 && started.records.length === prepared.records.length &&
+      started.records.filter(record => record.sessionId === sessionId).length === 1 && !await resultPage.locator('.fp-result').count())
+    // Finish this explicitly started session so the next branch begins from an idle result.
+    await resultPage.clock.fastForward(1000)
+    await button(resultPage, '结束专注').click()
+    await button(resultPage.getByRole('dialog'), '确认结束').click()
+    await button(resultPage, '开始专注').waitFor()
   }
+  const beforeOptionalRest = await snapshot(resultPage)
+  const optionalReceipt = await resultPage.locator('.fp-result').innerText()
+  const nextClock = await resultPage.locator('.fp-digits').innerText()
+  await restTime(resultPage).click()
+  const optionalPicker = resultPage.getByRole('dialog')
+  await setPickerMinutes(optionalPicker, 11)
+  await applyPickerMinutes(optionalPicker)
+  check('Adjusting an optional rest preserves the idle next-focus clock and saved receipt',
+    !(await snapshot(resultPage)).timer.session && await resultPage.locator('.fp-digits').innerText() === nextClock &&
+    await resultPage.locator('.fp-result').innerText() === optionalReceipt && (await snapshot(resultPage)).records.length === beforeOptionalRest.records.length)
+  await button(resultPage, '计时休息').click()
+  await button(resultPage, '暂停休息').waitFor()
+  const rest = await snapshot(resultPage)
+  check('Choosing timed rest explicitly starts the selected 11 minutes without changing focus records',
+    rest.timer.session.durationMs === 11 * minute && rest.timer.phase === 'shortBreak' && rest.records.length === beforeOptionalRest.records.length)
   await resultContext.close()
   check('The refinement flow has no browser runtime or console errors', errors.length === 0)
   await context.close()

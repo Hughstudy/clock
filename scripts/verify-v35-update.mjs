@@ -23,7 +23,7 @@ async function endFocus(page) {
   await closePanel(page)
   await button(page, '结束专注').click()
   await button(panel(page), '确认结束').click()
-  await button(page, '准备专注').waitFor()
+  await button(page, '开始专注').waitFor()
 }
 
 process.env.BASE_PATH = '/clock/'
@@ -85,7 +85,6 @@ try {
   check('An active session exposes no actionable reload', await button(panel(page), '更新并重载').count() === 0)
   check('Waiting for update preserves the active session and document', (await snapshot(page)).timer.session.id === activeId && await page.evaluate(() => window.updateGuardToken === 'original-document'))
   await endFocus(page)
-  await button(page, '准备专注').click()
   await openStatus(page)
   await button(panel(page), '更新并重载').waitFor({ state: 'visible' })
   check('Update becomes available only after explicit input handling and session end', await button(panel(page), '更新并重载').isEnabled())

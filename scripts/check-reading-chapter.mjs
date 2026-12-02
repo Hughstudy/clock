@@ -34,7 +34,7 @@ async function beginReading(browser, url, minutes) {
       }
       await button(page, '结束专注').click()
       await button(page, '确认结束').click()
-      await button(page, '准备专注').click()
+      await button(page, '开始专注').waitFor()
     }
     assert.fail('The eight-activity bag did not include reading')
   } finally {
@@ -83,8 +83,8 @@ export async function checkReadingChapter(browser, url) {
     await stage(page, 'linger').waitFor()
     await button(page, '结束专注').click()
     await button(page, '确认结束').click()
-    await button(page, '准备专注').waitFor()
-    assert.match(await page.locator('.fp-status').innerText(), /本段计时 21 分钟 15 秒 · 已保存/)
+    await button(page, '开始专注').waitFor()
+    assert.match(await page.locator('.fp-status').innerText(), /上一段计时 21 分钟 15 秒 · 已保存/)
     await page.getByRole('button', { name: /^调整休息时长/ }).click()
     const restPicker = page.getByRole('dialog', { name: '调整休息时长' })
     assert.equal(await restPicker.getByRole('slider').getAttribute('aria-valuenow'), '5')
@@ -134,7 +134,7 @@ export async function checkReadingChapter(browser, url) {
     await page.locator('[data-scene-part="reading-dog"][data-cap="carried"]').waitFor()
     await page.clock.fastForward(10_001)
     await stage(page, 'found').waitFor()
-    await button(page, '准备专注').waitFor()
+    await button(page, '开始专注').waitFor()
     const leaf = await openMemory(page, hat.id)
     await leaf.locator('[data-reading-art="dog-found"]').waitFor()
     await leaf.locator('.jl-reading-excerpt').waitFor()

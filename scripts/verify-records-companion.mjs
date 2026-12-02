@@ -18,8 +18,6 @@ const observe = page => {
 }
 const fixTime = async (page, now) => { await page.clock.setFixedTime(now); await page.evaluate(() => window.dispatchEvent(new Event('focus'))) }
 async function start(page) {
-  const prepare = page.getByRole('button', { name: '准备专注', exact: true })
-  if (await prepare.isVisible()) await prepare.click()
   await press(page, '开始专注')
   await page.waitForFunction(k => JSON.parse(localStorage.getItem(k))?.timer.session, key)
   return (await snapshot(page)).timer.session.id
@@ -27,7 +25,7 @@ async function start(page) {
 async function end(page) {
   await press(page, '结束专注')
   await press(page, '确认结束')
-  await page.getByRole('button', { name: '准备专注', exact: true }).waitFor()
+  await page.getByRole('button', { name: '开始专注', exact: true }).waitFor()
 }
 async function failWrites(page) {
   await page.evaluate(k => {
@@ -152,9 +150,7 @@ try {
   await back(page)
   await back(page)
   await press(page, '专注')
-  await press(page, '准备专注')
-  await press(page, '选择休息')
-  await press(page, '开始休息')
+  await press(page, '计时休息')
   await page.waitForFunction(k => JSON.parse(localStorage.getItem(k)).timer.session, key)
   const manual = (await snapshot(page)).timer.session
   await fixTime(page, t0 + 63_000)

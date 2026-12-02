@@ -6,7 +6,7 @@
 
 **场景手帐（2026-11-25）。** [从专注场景翻开手帐](02-features.md#scene-journal)说明十一项活动的摆位、进入记录和合书返回；[T-REC44](07-acceptance.md#t-rec44)覆盖即时操作与减少动态。
 
-**计时交互更新（2026-11-23）。** 用户选定了[中途改剩余时间](02-features.md#adjust-remaining)。专注和休息在运行或暂停时沿用同一段。[11月22日评审](22-timer-interaction-research.md)中的下一段直达和组合结束按钮仍为讨论方案。
+**计时交互更新（2026-12-02）。** 专注结束后直接显示下一段时长与铅笔，蓝色“开始专注”一步启动，原段实际计时与保存状态保留；不再有额外“准备专注”按钮。[中途改剩余时间](02-features.md#adjust-remaining)已于11月23日采纳。休息使用独立拖尺与可选“计时休息”，没有自动开始；组合“结束并开始”和编辑器内启动仍未批准。见[采纳记录](22-timer-interaction-research.md#adopted-timer-decisions)及[现行操作全图](23-timer-current-flows.md)。
 
 **当前文案更新（2026-11-23）：** [239句现行库](09-encouragement.md)与运行资源同步；[改稿笔记](../learning/companion-language/07-catalog-rewrite.md)记录学习如何用于删改。当前语言规则见08与21。
 
@@ -38,8 +38,8 @@
 | 设计语言与写台词 | [心理学阅读与复盘](25-language-variety.md) → [44种使用情境](21-language-scenes.md) → [共用语气和选句](08-voice.md) → [当前句库](09-encouragement.md) | 此刻该不该说、回应有没有依据、内容是否真正丰富、哪些仍是未发布草稿 |
 | 设计一个故事 | [场景创作方法](20-character-framework.md#character-scene-method) → [故事规则](02-features.md#story-rewards) → [章稿模板](12-stories.md#chapter-brief) → [故事验收](07-acceptance.md#causal-longterm-tests) | 人物选择是否可见，起因、结果、各个结束落点与收集条件是否完整 |
 | 改页面和按钮 | [功能规格](02-features.md) → [UI规范与固定文案](03-ui.md) → [动作索引](13-actions.md) → [验收](07-acceptance.md) | 一次点击改变什么、控件怎么协作、布局是否稳定 |
-| 研究专注、休息与临时调时 | [交互研究](22-timer-interaction-research.md) → [现行计时规则](02-features.md#f1) | 区分下一段准备、原段内调时和结束切换；查看调研证据、三种方案与待验证影响 |
-| 核对当前计时操作有多绕 | [现状操作全图](23-timer-current-flows.md) → [交互研究](22-timer-interaction-research.md) | 按用户目标查看起点、每次点击、结果、额外步骤和当前没有直达路径的目标 |
+| 研究专注、休息与临时调时 | [交互研究与采纳记录](22-timer-interaction-research.md) → [现行计时规则](02-features.md#f1) | 区分已采用的下一段直达、原段内调时与未采用的组合命令；查看原研究依据 |
+| 核对当前计时操作 | [现行操作全图](23-timer-current-flows.md) → [交互研究](22-timer-interaction-research.md) | 按用户目标查看当前状态、每次点击、结果和额外步骤；与历史候选路径分开 |
 | 实现保存和数据迁移 | [数据原则](04-data.md) → [字段](05-data-fields.md) → [命令映射](06-data-commands.md) → [数据验收](07-acceptance.md#data-contract-tests) | 谁拥有事实、何时提交、失败或旧数据怎样处理 |
 | 判断开发进度和差异 | [PRD与代码桥接](14-code-bridge.md) → [工程计划](../../PLAN.md) → [验证报告目录](../verification/) | 什么已实现、证据对应哪个提交、哪些仍是缺口 |
 
@@ -68,8 +68,8 @@
 | [19-character-in-app.md](19-character-in-app.md) | 实际交互与表达通道、性格取舍、四张简单场景卡与能力边界 | 2026-11-21当前人物讨论入口；前三张优先试稿，物件点击后置，均未实施 |
 | [20-character-framework.md](20-character-framework.md) | 动机、选择、相处方式、情绪、场景写法、制作原则与再次复盘 | 创作工作稿；供评稿与筛选，不是新增运行时人格系统 |
 | [21-language-scenes.md](21-language-scenes.md) | 44种使用情境的语言目的、候选说法、呈现／变化／退出、三段使用路径和接入顺序 | 语言设计入口；已接入语言规则与未来触碰、物件、故事分开标明 |
-| [22-timer-interaction-research.md](22-timer-interaction-research.md) | 专注、休息与时间选择的独立研究；竞品、代码历史、三案比较、完整流程判断、目标路径和反例 | 2026-11-22讨论稿；保留当时的方案比较，中途改时已采纳，其余换段提案待定 |
-| [23-timer-current-flows.md](23-timer-current-flows.md) | 专注、休息、时长的全部基础状态与动作；按目标列完整路径、点击数、输入成本及异常分支 | 2026-11-22现状说明；与候选方案分开，先供流程评审，非改版验收 |
+| [22-timer-interaction-research.md](22-timer-interaction-research.md) | 专注、休息与时间选择的研究及采纳记录；竞品、代码历史、方案比较和反例 | 保留11月22日研究；中途改时、下一段直达已采纳，组合命令与编辑器内启动未批准 |
+| [23-timer-current-flows.md](23-timer-current-flows.md) | 当前专注、休息与时长操作；按目标列状态、路径、点击数及异常分支 | 随当前控件维护；12月2日同步结束后直接开始，路径说明不代替实测验收 |
 | [24-copy-review.md](24-copy-review.md) | 199项运行资源逐句审阅，原文、取舍、改后文本与理由 | 2026-11-22编辑记录；历史删除项不作为运行候选，现行文本以09为准 |
 | [25-language-variety.md](25-language-variety.md) | 学习结果怎样回到语言PRD、当前实现与待验证事项 | 研究全文已迁出；重审后采用239句，条件过滤与旧收藏边界见09及验证报告 |
 

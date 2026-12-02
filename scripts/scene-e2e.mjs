@@ -47,12 +47,9 @@ async function endEarly(page) {
   await untilSaved(page, s => s.records.some(record => record.sessionId === id), 'confirmed early end')
 }
 async function focusReady(page) {
-  const result = page.getByRole('button', { name: '准备专注', exact: true })
-  if (await result.isVisible()) await result.click()
-  else {
-    const focus = page.getByRole('button', { name: '返回专注', exact: true })
-    if (await focus.isVisible()) await focus.click()
-  }
+  const focus = page.getByRole('button', { name: '返回专注', exact: true })
+  if (await focus.isVisible()) await focus.click()
+  await page.getByRole('button', { name: '开始专注', exact: true }).waitFor()
 }
 
 // Select by artwork coordinates so real touch hit testing includes the current
@@ -70,6 +67,8 @@ async function inspectSpeech(page, id) {
   const session = (await readSaved(page)).data.timer.session
   if (id === 'F3') {
     const svg = page.locator('.home .blue-companion')
+    // A direct next start briefly keeps the prior drawing during its normal crossfade.
+    await svg.locator('.blue-companion__outgoing').waitFor({ state: 'detached' })
     const table = await drawingPoint(svg.locator('[data-scene-part="table"]'), 160, 193)
     await page.touchscreen.tap(table.x, table.y)
     check('Touching the table in front of the character leaves its pose alone', await svg.getAttribute('data-touch') === '')

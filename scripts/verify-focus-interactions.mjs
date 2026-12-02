@@ -168,9 +168,8 @@ try {
   const second = await context.newPage()
   await second.clock.install({ time: new Date(await page.evaluate(() => Date.now())) })
   await second.goto(url)
-  // A tab opened within the hour shows the finished session's saved result, then prepares focus.
-  await second.getByText('专注结束', { exact: true }).waitFor()
-  await tap(second, '准备专注')
+  // A tab opened within the hour keeps the saved receipt and offers the next focus directly.
+  await second.locator('.fp-result').waitFor()
   await tap(second, '开始专注')
   await page.waitForFunction(({ key, owner }) => {
     const active = JSON.parse(localStorage.getItem(key)).timer.session
@@ -256,14 +255,13 @@ try {
   await page.mouse.move(pauseBox.x + pauseBox.width / 2, pauseBox.y + pauseBox.height / 2)
   await page.mouse.down()
   await page.clock.fastForward(held.durationMs + 100)
-  await button(page, '计时休息').waitFor()
+  await button(page, '开始专注').waitFor()
   await page.mouse.up()
   const released = await snapshot(page)
-  check('Releasing a held Pause after expiry cannot start the suggested rest',
+  check('Releasing a held Pause after expiry cannot start the next focus or a rest',
     !released.timer.session && released.records.filter(r => r.sessionId === held.id).length === 1)
-  await tap(page, '准备专注')
   await button(page, '开始专注').waitFor()
-  check('Preparing the next focus does not start it', !(await snapshot(page)).timer.session)
+  check('Showing the next focus choice does not start it', !(await snapshot(page)).timer.session)
   await tap(page, '开始专注')
   await button(page, '暂停专注').waitFor()
   const confirming = (await snapshot(page)).timer.session
@@ -282,7 +280,6 @@ try {
     expired.records.filter(r => r.sessionId === confirming.id && r.endReason === 'deadline').length === 1 && !await button(dialog(page), '确认结束').count())
   await tap(dialog(page), '返回计时')
   check('Results expose no new thought, marker or encouragement entry', await noTools(page))
-  await tap(page, '准备专注')
   await button(page, '开始专注').waitFor()
   await useTool(page, '记下想法')
   const editor = page.locator('#thought-text')

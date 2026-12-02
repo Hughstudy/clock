@@ -26,7 +26,7 @@ export const focusCopy = {
   cancelEnd: '返回计时', endQuestion: '结束本次专注？', confirmEnd: '确认结束',
   endExplanation: '本次将按实际计时时长记录。', endExpired: '本次专注已结束。可以返回查看实际计时和保存状态。',
   endRest: '结束休息', pauseFocus: '暂停专注', pauseRest: '暂停休息', resumeRest: '继续休息', resumeFocus: '继续专注',
-  focusElapsed: '本段计时', restElapsed: '休息计时已结束 · 本次休息',
+  focusElapsed: '本段计时', lastFocusElapsed: '上一段计时', restElapsed: '休息计时已结束 · 本次休息',
   savedRecord: '已保存', unsavedRecord: '尚未保存',
   viewResult: '查看结果', backToFocus: '回到专注', gotIt: '知道了', focusEndedTitle: '专注结束', restEndedTitle: '休息结束',
   stepPrefix: '这一小步：',

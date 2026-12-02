@@ -7,7 +7,7 @@ import { ShortCompanionMessage } from '../components/ShortCompanionMessage'
 import { FocusPanel } from '../components/FocusPanel'
 import { PauseTools } from '../components/PauseTools'
 import { ConfirmPopover } from '../components/ConfirmPopover'
-import { formatClock, formatElapsedParts, formatMinutes, PHASE_LABELS, spokenClock } from '../components/format'
+import { formatClock, formatMinutes, PHASE_LABELS, spokenClock } from '../components/format'
 import { ThoughtPanel } from '../components/ThoughtPanel'
 import { TimerActionButton } from '../components/TimerActionButton'
 import { BlueCompanion } from '../components/companion/BlueCompanion'
@@ -88,7 +88,7 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
   const focusResult = ended?.phase === 'focus' ? ended : null
   const restEnded = ended?.phase === 'rest' ? ended : null
   const preparingRest = ready && view.isBreak && !focusResult
-  const readyFocus = ready && !view.isBreak && !focusResult
+  const readyFocus = ready && !preparingRest
   const isRest = ready ? preparingRest : view.isBreak
   const restPhase: RestPhase = restKind ?? (view.phase === 'longBreak' ? 'longBreak' : 'shortBreak')
   const restMinutes = restChoice ?? (restPhase === 'longBreak' ? view.longBreakMinutes : view.shortBreakMinutes)
@@ -133,7 +133,7 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
     previousPanel.current = panel
   }, [active, panel])
 
-  const show = (next: Exclude<Panel, null>, target: HTMLElement) => {
+  const show = (next: Exclude<Panel, null>, target: HTMLElement, durationKind?: 'focus' | 'rest') => {
     pendingPause.current = null
     if (next === 'tools') toolsSession.current = view.sessionId
     if (next === 'remaining') {
@@ -157,7 +157,7 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
     }
     if (next === 'end') confirming.current = view.sessionId
     if (next === 'duration') {
-      durationMode.current = isRest || !!focusResult ? 'rest' : 'focus'
+      durationMode.current = durationKind ?? (isRest ? 'rest' : 'focus')
       setDraft(String(durationMode.current === 'rest' ? restMinutes : focusMinutes))
     }
     if (next === 'encouragement') companion.request()
@@ -219,21 +219,18 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
   const identity = [view.sessionId ?? 'ready', view.phase, view.status, ended?.sessionId, preparingRest].join('/')
   const primary = !ready
     ? { label: paused ? (view.isBreak ? copy.resumeRest : copy.resumeFocus) : (view.isBreak ? copy.pauseRest : copy.pauseFocus), run: toggle }
-    : focusResult ? { label: copy.prepareFocus, run: () => dispatch({ type: 'prepare', phase: 'focus' }) }
     : preparingRest ? { label: copy.startRest, run: startRest }
     : { label: copy.startFocus, run: () => dispatch({ type: 'startFocus', durationMinutes: focusMinutes }) }
 
-  // A finished session reads as what was done (25 分钟), never as a timer waiting to start (25:00).
-  const digits: ReactNode = focusResult
-    ? <span key={focusResult.sessionId} className="fp-result">{formatElapsedParts(focusResult.elapsedMs).map(part =>
-        <span key={part.unit}>{part.value}<span className="fp-unit">{part.unit}</span></span>)}</span>
-    : ready ? formatClock((preparingRest ? restMinutes : focusMinutes) * 60000) : formatClock(view.remainingMs)
+  // Ready always presents the next duration. The previous session's actual result stays in the receipt below.
+  const digits = ready ? formatClock(preparedMinutes * 60000) : formatClock(view.remainingMs)
   const tone = focusResult ? 'done' : paused ? 'paused' : isRest ? 'rest' : 'focus'
 
   const duration = validateDurationDraft(draft, durationRange.min, durationRange.max)
   const pickerAvailable = active && ready && canEdit && !timerPending
-  const clockEditable = (ready && !focusResult) || !ready
   const clockPanel = ready ? 'duration' : 'remaining'
+  const clockEditing = panel === clockPanel && (clockPanel !== 'duration' || durationMode.current === (isRest ? 'rest' : 'focus'))
+  const restDurationEditing = panel === 'duration' && durationMode.current === 'rest'
   useEffect(() => { if (!pickerAvailable && task === 'duration') setTask(null) }, [task, pickerAvailable])
 
   // The companion's passing line steps aside while a local panel has the space.
@@ -256,11 +253,11 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
   }, [chrome.away])
   const awayAttrs = chrome.away ? { inert: '' } : {}
   const noteText = pending ? copy.pending : noteStatus?.text ?? (saveState === 'memory-only' ? copy.memoryOnly : saveState === 'read-only' ? '当前只读' : systemNoticeSummary ?? '')
-  const timerSummary = ready ? focusResult ? `${copy.focusElapsed} ${formatMinutes(focusResult.elapsedMs)}` : preparingRest ? `准备休息 · ${restMinutes} 分钟` : `准备专注 · ${focusMinutes} 分钟`
+  const timerSummary = ready ? preparingRest ? `准备休息 · ${restMinutes} 分钟` : `准备专注 · ${focusMinutes} 分钟${focusResult ? `；${copy.lastFocusElapsed} ${formatMinutes(focusResult.elapsedMs)}` : ''}`
     : `${PHASE_LABELS[view.phase]} · ${paused ? copy.paused : copy.running} · 剩余 ${formatClock(view.remainingMs)}`
   const focusTarget = view.totalMs % 60000 === 0 ? copy.target(view.totalMs / 60000) : `目标 ${formatClock(view.totalMs)}`
   const statusLine = focusResult
-    ? `${copy.focusElapsed} ${formatMinutes(focusResult.elapsedMs)} · ${focusResult.saved ? copy.savedRecord : copy.unsavedRecord}`
+    ? `${copy.lastFocusElapsed} ${formatMinutes(focusResult.elapsedMs)} · ${focusResult.saved ? copy.savedRecord : copy.unsavedRecord}`
     : preparingRest ? '准备休息'
     : ready ? null
     : `${PHASE_LABELS[view.phase]} · ${paused ? copy.paused : copy.running}${view.isBreak ? '' : ` · ${focusTarget}`}`
@@ -293,15 +290,15 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
   )
   const voiceRow = <div key="voice" ref={voiceBox} className="fp-voice-slot" />
   const restDuration = focusResult && <button type="button" className="fp-rest-duration" disabled={!canEdit || timerPending}
-    aria-label={`调整休息时长，当前 ${restMinutes} 分钟`} aria-haspopup="dialog" aria-expanded={panel === 'duration'}
-    onClick={event => show('duration', event.currentTarget)}>
-    休息 {panel === 'duration' && duration.ok ? duration.minutes : restMinutes} 分钟
+    aria-label={`调整休息时长，当前 ${restMinutes} 分钟`} aria-haspopup="dialog" aria-expanded={restDurationEditing}
+    onClick={event => show('duration', event.currentTarget, 'rest')}>
+    休息 {restDurationEditing && duration.ok ? duration.minutes : restMinutes} 分钟
     <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m5 15-1 5 5-1L20 8l-4-4zM14 6l4 4"/></svg>
   </button>
   const statusRow = (
     <div key="status" className="fp-status" data-running={!ready}>
           {readyFocus && restEnded && <span>{copy.restElapsed} {formatMinutes(restEnded.elapsedMs)}</span>}
-          {!readyFocus && <span>{statusLine}{!ready && !view.isBreak && view.step && <span className="fp-current-step" title={view.step}> · {copy.stepPrefix}{view.step}</span>}</span>}
+          {statusLine && <span key={focusResult?.sessionId} className={focusResult ? 'fp-result' : undefined}>{statusLine}{!ready && !view.isBreak && view.step && <span className="fp-current-step" title={view.step}> · {copy.stepPrefix}{view.step}</span>}</span>}
           {restDuration}
         </div>
   )
@@ -349,14 +346,14 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
                 panelOpen={!!panel} sceneryEnabled={companion.sceneryEnabled} night={view.night}
                 focusTime={!ready && !view.isBreak ? { elapsedMs: view.totalMs - view.remainingMs, totalMs: view.initialDurationMs } : undefined} />} />
         </div>
-        <span aria-hidden="true" className="fp-clock-phase">{focusResult ? copy.focusEndedTitle : ready ? (isRest ? '准备休息' : copy.prepareFocus) : paused ? copy.paused : isRest ? '休息中' : '专注中'}{!ready && !view.isBreak && ` · ${focusTarget}`}</span>
+        <span aria-hidden="true" className="fp-clock-phase">{ready ? (isRest ? '准备休息' : copy.prepareFocus) : paused ? copy.paused : isRest ? '休息中' : '专注中'}{!ready && !view.isBreak && ` · ${focusTarget}`}</span>
         <p className="fp-digits" {...(ready ? {} : { role: 'timer', 'aria-label': `${PHASE_LABELS[view.phase]}还剩${spokenClock(view.remainingMs)}` })}>
-          {clockEditable ? <button key={view.sessionId ?? 'preparation'} type="button" className="fp-clock-trigger"
+          <button key={view.sessionId ?? 'preparation'} type="button" className="fp-clock-trigger"
             aria-label={ready ? `调整${isRest ? '休息' : '专注'}时长，当前 ${preparedMinutes} 分钟` : `${copy.remainingTitle(isRest)}，还剩 ${spokenClock(view.remainingMs)}`}
-            disabled={!active || !canEdit || timerPending} tabIndex={panel === clockPanel ? -1 : undefined} aria-haspopup="dialog" aria-expanded={panel === clockPanel}
-            onClick={event => { event.stopPropagation(); if (panel !== clockPanel) show(clockPanel, event.currentTarget) }}>
-              {panel === 'duration' && duration.ok ? formatClock(duration.minutes * 60000) : digits}
-              {panel !== clockPanel && <svg className="fp-clock-edit" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 15-1 5 5-1L20 8l-4-4zM14 6l4 4"/></svg>}</button> : digits}
+            disabled={!active || !canEdit || timerPending} tabIndex={clockEditing ? -1 : undefined} aria-haspopup="dialog" aria-expanded={clockEditing}
+            onClick={event => { event.stopPropagation(); if (!clockEditing) show(clockPanel, event.currentTarget) }}>
+              {clockEditing && panel === 'duration' && duration.ok ? formatClock(duration.minutes * 60000) : digits}
+              {!clockEditing && <svg className="fp-clock-edit" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 15-1 5 5-1L20 8l-4-4zM14 6l4 4"/></svg>}</button>
         </p>
         {!readableLayout && !ready && !view.isBreak && view.step && <div className="fp-step">
           <p aria-hidden="true" className="fp-step__current" title={view.step}>{copy.stepPrefix}{view.step}</p>

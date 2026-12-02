@@ -154,13 +154,14 @@ try {
   await p.screenshot({ path: path.join(output, 'settings.png') }); await button(p, '回到专注').click()
   await prepareMinutes(p, 1)
   await button(p, '开始专注').click(); await button(p, '暂停专注').waitFor(); await p.clock.fastForward(60100)
-  await button(p, '准备专注').waitFor(); const finished = (await snapshot(p)).records[0].sessionId
-  await p.reload(); await button(p, '准备专注').waitFor()
+  await button(p, '开始专注').waitFor(); const finished = (await snapshot(p)).records[0].sessionId
+  await p.reload(); await button(p, '开始专注').waitFor()
   check('A recent automatic suggestion retains its actual result after reload', (await snapshot(p)).restSuggestionSessionId === finished)
-  await button(p, '准备专注').click(); await button(p, '选择休息').click(); await button(p, '开始休息').waitFor()
+  await button(p, '计时休息').click(); await button(p, '结束休息').click()
+  await button(p, '选择休息').click(); await button(p, '开始休息').waitFor()
   await p.reload(); await button(p, '开始休息').waitFor()
   check('Explicit rest preparation never resurrects an old focus result', await button(p, '返回专注').isVisible() &&
-    (await snapshot(p)).timer.phase === 'shortBreak' && !await button(p, '准备专注').count())
+    (await snapshot(p)).timer.phase === 'shortBreak' && await p.locator('.fp-result').count() === 0)
   await p.clock.fastForward(3601000); await p.reload(); await button(p, '开始休息').waitFor()
   check('Explicit rest remains selected after the automatic suggestion cutoff', (await snapshot(p)).timer.phase === 'shortBreak')
   await button(p, '返回专注').click()
@@ -177,7 +178,7 @@ try {
       check('Night countdown meets at least 4.5:1 contrast on the darkest sky', (values[0] + .05) / (values[1] + .05) >= 4.5)
       await p.screenshot({ path: path.join(output, 'night-paused.png') }); reviewedNight = true; break
     }
-    await button(p, '结束专注').click(); await button(p, '确认结束').click(); await button(p, '准备专注').click()
+    await button(p, '结束专注').click(); await button(p, '确认结束').click(); await button(p, '开始专注').waitFor()
   }
   check('The night scene was reached and reviewed', reviewedNight)
   await button(p, '记录').click(); await p.screenshot({ path: path.join(output, 'records.png') })

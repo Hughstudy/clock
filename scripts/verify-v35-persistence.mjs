@@ -115,7 +115,7 @@ try {
   await page.clock.fastForward(20_000)
   await writes(page, true)
   await tap(page, '结束专注'); await tap(page.getByRole('dialog'), '确认结束')
-  await button(page, '准备专注').waitFor()
+  await button(page, '开始专注').waitFor()
   await tap(page, '记录')
   check('A failed ended-record write stays visible but contributes zero saved sessions',
     /待保存/.test(await page.locator('#rj-leaf').innerText()) && /0 段已结束专注/.test(await statistics(page)))
@@ -125,7 +125,6 @@ try {
   await page.keyboard.press('Escape'); await tap(page, '记录')
   check('Retry contributes the one confirmed record exactly once', /1 段已结束专注/.test(await statistics(page)))
   await tap(page.locator('.tab-bar'), '专注')
-  await tap(page, '准备专注')
   await button(page, '开始专注').waitFor()
   const first = await addThought(page, '保留原文甲'), second = await addThought(page, '保留原文乙')
   await noteRows(page)

@@ -31,7 +31,7 @@ export async function checkDurationRuler(browser, url, check) {
     check('Releasing that press simply starts the focus', (await session())?.status === 'running')
     await page.getByRole('button', { name: '结束专注', exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: '确认结束', exact: true }).click()
-    await page.getByRole('button', { name: '准备专注', exact: true }).click()
+    await page.getByRole('button', { name: '开始专注', exact: true }).waitFor()
 
     await trigger.click()
     await picker.waitFor()

@@ -297,7 +297,7 @@ try {
   await button(reader, '收到鼓励了').click()
   await button(page, '结束专注').click()
   await button(page, '确认结束').click()
-  await button(page, '准备专注').click()
+  await button(page, '开始专注').waitFor()
   // Set up the next draw in this isolated profile's saved bag, then start through the normal UI.
   await page.evaluate(() => {
     const key = 'whale-focus:snapshot', saved = JSON.parse(localStorage.getItem(key))

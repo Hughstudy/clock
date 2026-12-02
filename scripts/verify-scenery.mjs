@@ -124,7 +124,6 @@ try {
   const running = real.locator('.home .blue-companion[data-scene-status="running"]')
   // The saved focus bag makes all three activities reachable in eight normal starts.
   for (let attempt = 0; attempt < 8 && captured.size < samples.length; attempt++) {
-    if (attempt) await real.getByRole('button', { name: '准备专注', exact: true }).click()
     await primary.click()
     await running.waitFor()
     const id = await running.getAttribute('data-scene')

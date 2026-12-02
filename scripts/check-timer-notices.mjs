@@ -18,8 +18,11 @@ export async function checkTimerNotices(browser, url, check) {
     const live = page.locator('.app > [aria-live]')
     const tab = name => page.locator('.tab-bar').getByRole('button', { name, exact: true })
     const startPausedRest = async () => {
-      await button('选择休息').click()
-      await button('开始休息').click()
+      if (await button('计时休息').isVisible()) await button('计时休息').click()
+      else {
+        await button('选择休息').click()
+        await button('开始休息').click()
+      }
       await button('暂停休息').click()
       await button('留个标记').waitFor()
     }
@@ -138,7 +141,7 @@ export async function checkTimerNotices(browser, url, check) {
     check('A new session retires the earlier mark shortcuts', !await button('补充文字', note).count())
     await button('结束专注').click()
     await button('确认结束', page.getByRole('dialog')).click()
-    await button('准备专注').click()
+    await button('开始专注').waitFor()
     await page.clock.runFor(10_100)
 
     await tab('记录').click()
@@ -212,8 +215,6 @@ export async function checkTimerNotices(browser, url, check) {
     await button('计时休息', peer).waitFor()
     await records.locator('.records-status-button').getByText('计时状态').waitFor({ state: 'hidden' })
     check('A manual end in another tab raises no banner', !await recordsBanner.count())
-    await button('准备专注', peer).click()
-
     await button('开始专注', peer).click()
     await button('暂停专注', peer).waitFor()
     await records.locator('.records-status-button').getByText('计时状态').waitFor()
@@ -227,7 +228,6 @@ export async function checkTimerNotices(browser, url, check) {
     await button('计时休息', records).waitFor()
     await peer.close()
 
-    await button('准备专注', records).click()
     await button('开始专注', records).click()
     await button('暂停专注', records).waitFor()
     await records.locator('.tab-bar').getByRole('button', { name: '记录', exact: true }).click()

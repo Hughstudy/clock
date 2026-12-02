@@ -24,7 +24,7 @@ async function endFocus(page) {
   await wake(page)
   await button(page, '结束专注').click()
   await button(page, '确认结束').click()
-  await button(page, '准备专注').waitFor()
+  await button(page, '开始专注').waitFor()
 }
 
 // Give the existing ID adapter a reproducible prefix so opening the reader and,

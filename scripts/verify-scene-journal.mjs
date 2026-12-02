@@ -194,8 +194,12 @@ async function review(browser, url) {
   for (let i = 0; i < 11; i++) {
     const rest = i >= 8
     if (rest) {
-      await button(page, '选择休息').click()
-      await button(page, '开始休息').click()
+      const timedRest = button(page, '计时休息')
+      if (await timedRest.isVisible()) await timedRest.click()
+      else {
+        await button(page, '选择休息').click()
+        await button(page, '开始休息').click()
+      }
     } else {
       await button(page, '开始专注').click()
     }
@@ -236,9 +240,7 @@ async function review(browser, url) {
     assert.deepEqual((await snapshot(page)).timer.session, session, source.id + ' paused session survives opening and return')
     await button(page, rest ? '结束休息' : '结束专注').click()
     if (!rest) await button(page, '确认结束').click()
-    const prepare = button(page, '准备专注')
-    if (!rest) await prepare.waitFor()
-    if (await prepare.isVisible()) await prepare.click()
+    await button(page, '开始专注').waitFor()
   }
   assert.deepEqual([...scenes].sort(), ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'R1', 'R2', 'R3'])
 

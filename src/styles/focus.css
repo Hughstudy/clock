@@ -154,9 +154,8 @@ body { background: var(--paper); }
   block-size: var(--step-row); display: flex; align-items: center; justify-content: center; gap: 6px; pointer-events: none; }
 .fp-step__current { margin: 0; max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #46546a; font-size: .8125rem; font-weight: 550; }
 
-/* The result reads as what was done: big numbers, small units, a short fade and nothing more. */
-.fp-result { display: inline-flex; align-items: baseline; gap: .3em; animation: fp-result-in .24s ease-out both; }
-.fp-unit { margin-inline-start: .12em; font-size: .5em; font-weight: 700; letter-spacing: 0; }
+/* The previous session's receipt stays below the next duration, with a short fade. */
+.fp-result { animation: fp-result-in .24s ease-out both; }
 @keyframes fp-result-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .fp-result { animation: none; } }
 /* The sky follows the device clock; this text is drawn straight onto it, so its color follows too. */

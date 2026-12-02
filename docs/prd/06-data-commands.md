@@ -131,7 +131,7 @@
 
 | 操作分支 | 用户意图 | 命令/是否落库 | 主要对象 | 特有约束 |
 | --- | --- | --- | --- | --- |
-| ACT-A01/select_mode | 准备专注/短休息/长休息 | none | 无业务写入 | 仅改变准备模式，不建立会话；活动段不允许靠切模式覆盖 |
+| ACT-A01/select_mode | 选择休息或返回专注准备 | none | 无业务写入 | 仅改变准备上下文，不建立会话；准备入口不拆短／长类型，活动段不允许靠切模式覆盖 |
 | ACT-A02/open | 打开自定义时长 | none | 无业务写入 | 取消回上次有效准备值，非法输入不写偏好或会话 |
 | ACT-A02/cancel | 取消自定义时长 | none | 无业务写入 | 取消回上次有效准备值，非法输入不写偏好或会话 |
 | ACT-A03/preset（退役） | 旧快捷时长选择编号 | none | 无业务写入 | 当前不呈现快捷按钮行；保留编号防复用，刻度尺与输入用现有自定义动作，不能暗中开始 |
@@ -140,7 +140,7 @@
 | ACT-A03/invalid_custom | 非法/超限时长输入 | none | 无业务写入 | 选择与开始分开；合法准备值仅本次，非法输入保留待修，不记last_focus_min |
 | ACT-A04/input | 填写或修改小步骤 | none | 无业务写入 | 仅准备输入；按80码点核验。不会从小步骤创建任务表或驱动故事 |
 | ACT-A04/skip | 跳过/清空未开始的小步骤 | none | 无业务写入 | 仅准备输入；按80码点核验。不会从小步骤创建任务表或驱动故事 |
-| ACT-A05/start | 确认开始专注 | session.start | app_preferences, session_stories, sessions, story_items, story_rotation, world_state | 专注/休息模式守卫；首次受理先核对到期。休息不绑定专注故事、不贡献专注参与/时长；原会话重试不换身份 |
+| ACT-A05/start | 确认开始专注 | session.start | app_preferences, session_stories, sessions, story_items, story_rotation, world_state | 准备或专注结束后一次明确开始均走此命令，无需ACT-A10。首次受理先核对到期及活动会话，捕获所见准备值；原结果独立保留，重复激活不新建第二段，重试不换身份 |
 | ACT-A06/pause | 暂停当前专注 | session.pause | session_stories, sessions, world_state | 专注/休息模式守卫；首次受理先核对到期。休息不绑定专注故事、不贡献专注参与/时长；原会话重试不换身份 |
 | ACT-A07/resume | 继续原专注 | session.resume | session_stories, sessions | 专注/休息模式守卫；首次受理先核对到期。休息不绑定专注故事、不贡献专注参与/时长；原会话重试不换身份 |
 | ACT-A09/confirm | 确认结束当前专注 | session.end | session_stories, sessions, story_items, story_rotation, world_state | 专注/休息模式守卫；首次受理先核对到期。休息不绑定专注故事、不贡献专注参与/时长；原会话重试不换身份 |
@@ -150,7 +150,7 @@
 | ACT-A14/end_rest | 结束当前休息回准备 | session.end | sessions | 先核对到期，按原会话ID结算一次，确认保存后可回看休息与当时活动。仅略过尚未开始的休息建议时没有休息记录 |
 | ACT-A08/open | 打开结束确认 | none | 无业务写入 | 打开/取消不结束会话；运行计时在确认期间仍经过，提交前核对原ID/版本/截止点 |
 | ACT-A08/cancel | 取消结束确认 | none | 无业务写入 | 打开/取消不结束会话；运行计时在确认期间仍经过，提交前核对原ID/版本/截止点 |
-| ACT-A10/prepare_next | 准备下一段 | none | 无业务写入 | 只回准备，不创建会话、章或新参与 |
+| ACT-A10/prepare_next（退役） | 旧结果回准备入口 | none | 无业务写入 | 结束后直接显示下一段准备值，不再有此按钮；开始仍用ACT-A05，不新增或复用旧命令语义 |
 | ACT-A13/prepare_focus | 准备休息时返回专注准备 | none | 无业务写入 | 无活动休息才是纯准备切换；不能隐式终止活动休息 |
 
 #### 输入、想法与伙伴

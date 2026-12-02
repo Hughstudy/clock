@@ -213,12 +213,11 @@ async function behaviour(browser, url, label, viewport) {
     check(`${label} ${name}: the end confirmation is whole on screen`, onScreen)
   }
   await tap(page, '确认结束')
-  await button(page, '准备专注').waitFor()
+  await button(page, '开始专注').waitFor()
   await page.clock.fastForward(30000)
-  check(`${label} ${name}: the ended result keeps the card`, await button(page, '准备专注').isVisible())
+  check(`${label} ${name}: the ended result keeps the card`, await button(page, '开始专注').isVisible() && await page.locator('.fp-result').isVisible())
 
   for (const session of [2, 3, 4]) {
-    await tap(page, '准备专注')
     await start(page)
     await stepAside(page)
     const hinted = await page.locator('.fp-handle-hint').isVisible()
@@ -226,7 +225,7 @@ async function behaviour(browser, url, label, viewport) {
     await callOutFromRoom(page)
     await tap(page, '结束专注')
     await tap(page, '确认结束')
-    await button(page, '准备专注').waitFor()
+    await button(page, '开始专注').waitFor()
   }
   await context.close()
 }
