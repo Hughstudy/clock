@@ -45,6 +45,33 @@ async function useTool(page, name) {
   await showFocusTools(page)
   await tap(page, name)
 }
+async function dismissReader(page) {
+  const active = page.locator('#focus-requested-quote')
+  await active.waitFor({ state: 'visible' })
+  const original = await active.elementHandle()
+  assert.ok(original, 'The requested quote has an active reader')
+  const before = await original.evaluate(el => ({ location: el.dataset.location, text: el.querySelector('.fp-reader-quote')?.textContent }))
+  try {
+    try { await button(active, '收到鼓励了').click({ timeout: 2000 }) }
+    catch (error) {
+      if (error.name !== 'TimeoutError') throw error
+      // A persistence receipt can move the same quote between the head and card while
+      // Playwright is still waiting on the retained, now-hidden copy's close button.
+      const hidden = await original.evaluate(el => el.isConnected &&
+        (el.hasAttribute('inert') || el.getAttribute('aria-hidden') === 'true' || getComputedStyle(el).visibility === 'hidden'))
+      if (!hidden || await active.count() !== 1 || !await active.isVisible()) throw error
+      const after = await active.evaluate(el => ({ location: el.dataset.location, text: el.querySelector('.fp-reader-quote')?.textContent,
+        hidden: el.hasAttribute('inert') || el.getAttribute('aria-hidden') === 'true' }))
+      const close = button(active, '收到鼓励了')
+      if (!before.location || !before.text || after.hidden || after.location === before.location || after.text !== before.text || !await close.isVisible()) throw error
+      await close.click()
+    }
+    await active.waitFor({ state: 'detached' })
+    assert.equal(await page.locator('.fp-encouragement').count(), 0, 'Dismissing the visible requested quote closes both reader copies')
+  } finally {
+    await original.dispose()
+  }
+}
 async function addThought(page, text) {
   await useTool(page, '记下想法')
   await page.locator('#thought-text').fill(text)
@@ -227,7 +254,7 @@ try {
   await until(favoritePage, 'value?.quoteFavorites.some(q => q.deletedAt === null)')
   check('A late favorite receipt leaves B unselected and preserves A text',
     await button(favoritePage, '收藏这句').getAttribute('aria-pressed') === 'false' && (await snapshot(favoritePage)).quoteFavorites[0].text === phraseA)
-  await tap(favoritePage, '收到鼓励了'); await tap(favoritePage, '记录'); await favoritePage.getByRole('tab', { name: '收藏', exact: true }).click()
+  await dismissReader(favoritePage); await tap(favoritePage, '记录'); await favoritePage.getByRole('tab', { name: '收藏', exact: true }).click()
   await quoteRow(favoritePage).click()
   await writes(favoritePage, true); await tap(favoriteDetail(favoritePage), '取消收藏')
   await favoriteDetail(favoritePage).getByText(/尚未确认保存/).first().waitFor()
@@ -240,7 +267,7 @@ try {
   check('Confirmed cancellation clears its text snapshot and keeps a versioned tombstone', (await snapshot(favoritePage)).quoteFavorites[0].text === '')
   await tap(favoritePage.locator('.tab-bar'), '专注'); await useTool(favoritePage, '给我一句鼓励'); await tap(favoritePage, '收藏这句')
   await button(favoritePage, '取消收藏这句').waitFor()
-  await tap(favoritePage, '收到鼓励了'); await tap(favoritePage, '记录'); await favoritePage.getByRole('tab', { name: '收藏', exact: true }).click()
+  await dismissReader(favoritePage); await tap(favoritePage, '记录'); await favoritePage.getByRole('tab', { name: '收藏', exact: true }).click()
   const peer = await newPage(favoriteContext, url)
   await tap(peer, '记录'); await peer.getByRole('tab', { name: '收藏', exact: true }).click()
   await quoteRow(peer).click()
@@ -264,7 +291,7 @@ try {
   await lockPage.locator('.fp-reader-feedback:visible').filter({ hasText: '尚未确认保存' }).waitFor()
   await tap(lockPage, '换一句鼓励'); await tap(lockPage, '收藏这句')
   await button(lockPage, '取消收藏这句').waitFor()
-  await tap(lockPage, '收到鼓励了'); await tap(lockPage, '记录'); await lockPage.getByRole('tab', { name: '收藏', exact: true }).click()
+  await dismissReader(lockPage); await tap(lockPage, '记录'); await lockPage.getByRole('tab', { name: '收藏', exact: true }).click()
   const failure = await lockPage.locator('#rj-leaf').innerText()
   check('Unapplied lock failure for A remains explained after a successful B favorite',
     failure.includes(Array.from(blockedPhrase).slice(0, 18).join('')) && failure.includes('尚未确认保存') && (await snapshot(lockPage)).quoteFavorites.filter(q => q.deletedAt === null).length === 1)
