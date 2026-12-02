@@ -15,7 +15,8 @@ const checks = [], errors = []
 const check = (name, condition) => { assert.ok(condition, name); checks.push(name); console.log('PASS', name) }
 const button = (scope, name) => scope.getByRole('button', { name, exact: typeof name === 'string' })
 const snapshot = page => page.evaluate(name => JSON.parse(localStorage.getItem(name)), key)
-const modeButton = (page, name) => button(page.getByRole('group', { name: '计时模式', exact: true }), name)
+const prepareRest = page => button(page, '选择休息').click()
+const prepareFocus = page => button(page, '返回专注').click()
 const restTime = page => button(page, /^调整休息时长/)
 
 const transparentBackdrop = element => {
@@ -77,9 +78,9 @@ try {
   const dialog = page.getByRole('dialog')
   await page.goto(url)
   await button(page, '开始专注').waitFor()
-  check('Preparation offers exactly focus and rest modes, without old rest presets',
-    await page.getByRole('group', { name: '计时模式', exact: true }).getByRole('button').allTextContents().then(labels => labels.join('/') === '专注/休息') &&
-    !await page.locator('.fp-rest-choice').count())
+  check('Focus preparation offers a quiet rest choice without a top mode switch or duration presets',
+    await button(page, '选择休息').isVisible() && !await page.getByRole('group', { name: '计时模式', exact: true }).count() &&
+    !await page.locator('.fp-modes, .fp-rest-choice').count())
 
   await prepareMinutes(page, 35)
   await focusTime(page).click()
@@ -87,7 +88,7 @@ try {
   check('The preparation ruler leaves the scene undimmed and unblurred', await dialog.evaluate(transparentBackdrop))
   await page.screenshot({ path: path.join(output, 'focus-ruler-375.png') })
   await page.keyboard.press('Escape')
-  await modeButton(page, '休息').click()
+  await prepareRest(page)
   await button(page, '开始休息').waitFor()
   await restTime(page).click()
   await dialog.getByRole('slider', { name: '休息时长刻度尺' }).waitFor()
@@ -96,10 +97,10 @@ try {
   await setPickerMinutes(dialog, 12)
   await page.screenshot({ path: path.join(output, 'rest-ruler-375.png') })
   await applyPickerMinutes(dialog)
-  await modeButton(page, '专注').click()
+  await prepareFocus(page)
   await button(page, '开始专注').waitFor()
   check('Switching back to focus retains its independently prepared 35 minutes', await digits.innerText() === '35:00' && !(await snapshot(page))?.timer.session)
-  await modeButton(page, '休息').click()
+  await prepareRest(page)
   await button(page, '开始休息').waitFor()
   check('Returning to rest retains its independently prepared 12 minutes', await digits.innerText() === '12:00' && !(await snapshot(page))?.timer.session)
 
@@ -121,9 +122,8 @@ try {
   await button(page, '暂停专注').waitFor()
   const focusId = (await snapshot(page)).timer.session.id
   check('Focus start captures its one-off seven-minute duration', (await snapshot(page)).timer.session.durationMs === 7 * minute)
-  const nightModeContrast = await page.getByRole('group', { name: '计时模式', exact: true }).getByRole('button').evaluateAll(sceneTextContrast)
-  check(`Night-scene mode labels retain readable contrast, including inactive opacity (${nightModeContrast.map(value => value.toFixed(2)).join(', ')})`,
-    nightModeContrast.length === 2 && nightModeContrast.every(value => value >= 4.5))
+  check('An active focus has no top mode switch or preparation action',
+    !await page.getByRole('group', { name: '计时模式', exact: true }).count() && !await button(page, '选择休息').count())
   await showFocusTools(page)
   await button(page, '记下想法').click()
   const note = page.locator('#thought-text')
@@ -216,9 +216,9 @@ try {
   await button(longBreakPage, '开始休息').waitFor()
   check('A prepared long break begins at its configured 15 minutes',
     await longBreakPage.locator('.fp-digits').innerText() === '15:00' && (await snapshot(longBreakPage)).timer.phase === 'longBreak')
-  await modeButton(longBreakPage, '专注').click()
+  await prepareFocus(longBreakPage)
   await button(longBreakPage, '开始专注').waitFor()
-  await modeButton(longBreakPage, '休息').click()
+  await prepareRest(longBreakPage)
   await button(longBreakPage, '开始休息').waitFor()
   check('Switching away from an unedited long break and back preserves its 15 minutes and phase',
     await longBreakPage.locator('.fp-digits').innerText() === '15:00' &&
@@ -229,6 +229,105 @@ try {
   check('That returning long break starts with the retained long-break phase and 15-minute duration',
     startedLongBreak.timer.phase === 'longBreak' && startedLongBreak.timer.session.durationMs === 15 * minute)
   await longBreakContext.close()
+
+  const resultContext = await browser.newContext({ viewport: { width: 375, height: 812 }, reducedMotion: 'reduce' })
+  const resultPage = await resultContext.newPage()
+  resultPage.setDefaultTimeout(7000)
+  resultPage.on('pageerror', error => errors.push(error.message))
+  resultPage.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+  await resultPage.clock.install({ time: new Date('2026-12-02T22:00:00Z') })
+  await resultPage.goto(url)
+  for (const reason of ['manual', 'deadline']) {
+    await prepareMinutes(resultPage, 1)
+    await button(resultPage, '开始专注').click()
+    await button(resultPage, '暂停专注').waitFor()
+    const sessionId = (await snapshot(resultPage)).timer.session.id
+    if (reason === 'manual') {
+      await resultPage.clock.fastForward(15_000)
+      await button(resultPage, '结束专注').click()
+      await button(resultPage.getByRole('dialog'), '确认结束').click()
+    } else await resultPage.clock.fastForward(minute + 100)
+    await button(resultPage, '准备专注').waitFor()
+    const ended = await snapshot(resultPage)
+    const records = ended.records.filter(record => record.sessionId === sessionId)
+    const receipt = await resultPage.locator('.fp-result').innerText()
+    check(`A ${reason} focus ending stays idle with one real result, a primary focus choice and a quiet optional rest`,
+      !ended.timer.session && records.length === 1 && records[0].endReason === reason && records[0].elapsedMs > 0 &&
+      (reason !== 'deadline' || records[0].elapsedMs === minute) &&
+      await button(resultPage, '计时休息').isVisible() && !await button(resultPage, '开始休息').count() &&
+      await resultPage.locator('.fp-primary .btn-primary').count() === 1 &&
+      await button(resultPage, '准备专注').evaluate(element => element.classList.contains('btn-primary')) &&
+      await button(resultPage, '计时休息').evaluate(element => !element.classList.contains('btn-primary')) &&
+      !await resultPage.locator('.fp-modes').count() &&
+      !await resultPage.getByRole('group', { name: '计时模式', exact: true }).count())
+
+    // Exercise the longest supported rest label, including the size just below readable layout.
+    await restTime(resultPage).click()
+    const resultPicker = resultPage.getByRole('dialog')
+    await setPickerMinutes(resultPicker, 90)
+    await applyPickerMinutes(resultPicker)
+    for (const [width, height, font] of [[320, 568, ''], [375, 812, ''], [430, 932, ''], [320, 568, '125%'], [320, 568, '200%']]) {
+      await resultPage.setViewportSize({ width, height })
+      await resultPage.evaluate(size => { document.documentElement.style.fontSize = size }, font)
+      await resultPage.clock.runFor(350)
+      const targets = [button(resultPage, '准备专注'), button(resultPage, '计时休息'), restTime(resultPage)]
+      let reachable = true
+      for (const target of targets) {
+        await target.scrollIntoViewIfNeeded()
+        reachable &&= await target.evaluate(element => {
+          const box = element.getBoundingClientRect()
+          const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+          const content = document.createRange()
+          content.selectNodeContents(element)
+          const label = content.getBoundingClientRect()
+          return element.contains(hit) && box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= innerWidth + 1 &&
+            box.top >= 0 && box.bottom <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth &&
+            label.left >= box.left - 1 && label.right <= box.right + 1
+        })
+      }
+      const separated = await resultPage.locator('.fp-controls button, .fp-status .fp-rest-duration').evaluateAll(elements => {
+        const boxes = elements.map(element => element.getBoundingClientRect())
+        return boxes.every((box, index) => boxes.slice(index + 1).every(other =>
+          box.right <= other.left + 1 || other.right <= box.left + 1 || box.bottom <= other.top + 1 || other.bottom <= box.top + 1))
+      })
+      const measure = () => resultPage.locator('.fp-controls button, .fp-status .fp-rest-duration, .tab-bar').evaluateAll(elements => ({
+        height: document.scrollingElement.scrollHeight,
+        boxes: elements.flatMap(element => { const box = element.getBoundingClientRect(); return [box.x, box.y, box.width, box.height] }),
+      }))
+      const before = await measure()
+      await resultPage.clock.runFor(1000)
+      const after = await measure()
+      const current = await snapshot(resultPage)
+      check(`The ${reason} result at ${width}×${height} ${font || 'default'} text keeps labels contained and choices stable without auto-starting`,
+        reachable && separated && before.height === after.height && before.boxes.every((value, index) => Math.abs(value - after.boxes[index]) <= 1) &&
+        !current.timer.session && current.records.filter(record => record.sessionId === sessionId).length === 1 &&
+        await resultPage.locator('.fp-result').innerText() === receipt)
+      if (width === 375 || font) await resultPage.screenshot({ path: path.join(output, `result-${reason}-${width}-${font ? font.replace('%', 'percent') : 'default'}.png`) })
+    }
+    await resultPage.evaluate(() => { document.documentElement.style.fontSize = '' })
+    await resultPage.setViewportSize({ width: 375, height: 812 })
+    if (reason === 'manual') {
+      await button(resultPage, '准备专注').click()
+      await button(resultPage, '开始专注').waitFor()
+      check('Preparing focus from a result only prepares; it does not start the next session',
+        !(await snapshot(resultPage)).timer.session && (await snapshot(resultPage)).timer.phase === 'focus')
+    } else {
+      await restTime(resultPage).click()
+      const picker = resultPage.getByRole('dialog')
+      await setPickerMinutes(picker, 11)
+      await applyPickerMinutes(picker)
+      check('Adjusting an optional rest leaves the actual focus result and idle timer intact',
+        !(await snapshot(resultPage)).timer.session && await resultPage.locator('.fp-result').innerText() === receipt &&
+        (await snapshot(resultPage)).records.filter(record => record.sessionId === sessionId).length === 1)
+      await button(resultPage, '计时休息').click()
+      await button(resultPage, '暂停休息').waitFor()
+      const rest = await snapshot(resultPage)
+      check('Choosing a timed rest explicitly starts the selected 11 minutes without changing the focus result',
+        rest.timer.session.durationMs === 11 * minute && rest.timer.phase === 'shortBreak' &&
+        rest.records.filter(record => record.sessionId === sessionId).length === 1)
+    }
+  }
+  await resultContext.close()
   check('The refinement flow has no browser runtime or console errors', errors.length === 0)
   await context.close()
   await writeFile(path.join(output, 'report.json'), JSON.stringify({ browser: `Chromium ${version}`, checks, errors, physicalDevice: false }, null, 2))

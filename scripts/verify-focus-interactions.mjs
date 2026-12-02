@@ -237,7 +237,7 @@ try {
   // The status sheet is modal: close it, carry on, and find the same retry there afterwards.
   await page.keyboard.press('Escape')
   await dialog(page).waitFor({ state: 'detached' })
-  await tap(page, '开始休息')
+  await tap(page, '计时休息')
   await button(page, '暂停休息').waitFor()
   await failWrites(page, false)
   await tap(page, '查看状态')
@@ -256,7 +256,7 @@ try {
   await page.mouse.move(pauseBox.x + pauseBox.width / 2, pauseBox.y + pauseBox.height / 2)
   await page.mouse.down()
   await page.clock.fastForward(held.durationMs + 100)
-  await button(page, '开始休息').waitFor()
+  await button(page, '计时休息').waitFor()
   await page.mouse.up()
   const released = await snapshot(page)
   check('Releasing a held Pause after expiry cannot start the suggested rest',

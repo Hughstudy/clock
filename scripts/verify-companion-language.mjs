@@ -24,7 +24,7 @@ async function endFocus(page) {
   await wake(page)
   await button(page, '结束专注').click()
   await button(page, '确认结束').click()
-  await button(page, '开始休息').waitFor()
+  await button(page, '准备专注').waitFor()
 }
 
 // Give the existing ID adapter a reproducible prefix so opening the reader and,
@@ -122,7 +122,7 @@ try {
     await endFocus(page)
     await speech(page).waitFor({ state: 'attached' })
     check(`${width}: a saved ending can speak from END`, belongs('END', await speech(page).innerText()))
-    await button(page, '开始休息').click()
+    await button(page, '计时休息').click()
     await button(page, '暂停休息').waitFor()
     check(`${width}: immediate rest does not stack a second automatic phrase`, await speech(page).count() === 0)
     await button(page, '结束休息').click()
@@ -135,7 +135,7 @@ try {
     await page.clock.fastForward(1000)
     check(`${width}: entry greeting survives initial recovery without rotating`, await speech(page).innerText() === greeting)
     await page.clock.fastForward(30_000)
-    await button(page.getByRole('group', { name: '计时模式', exact: true }), '休息').click()
+    await button(page, '选择休息').click()
     await button(page, '开始休息').click()
     await speech(page).waitFor({ state: 'attached' })
     check(`${width}: rest speaks from BRK after the shared cooldown`, belongs('BRK', await speech(page).innerText()))

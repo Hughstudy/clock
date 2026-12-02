@@ -50,8 +50,8 @@ async function focusReady(page) {
   const result = page.getByRole('button', { name: '准备专注', exact: true })
   if (await result.isVisible()) await result.click()
   else {
-    const focus = page.getByRole('group', { name: '计时模式', exact: true }).getByRole('button', { name: '专注', exact: true })
-    if (await focus.isVisible() && await focus.getAttribute('aria-pressed') === 'false') await focus.click()
+    const focus = page.getByRole('button', { name: '返回专注', exact: true })
+    if (await focus.isVisible()) await focus.click()
   }
 }
 
@@ -330,9 +330,9 @@ try {
   for (let i = 0; i < 3; i++) {
     if (i > 0) {
       await focusReady(page)
-      await page.getByRole('group', { name: '计时模式', exact: true }).getByRole('button', { name: '休息', exact: true }).click()
+      await page.getByRole('button', { name: '选择休息', exact: true }).click()
     }
-    await page.getByRole('button', { name: /^(开始休息|休息 \d+ 分钟)$/ }).click()
+    await page.getByRole('button', { name: i === 0 ? '计时休息' : '开始休息', exact: true }).click()
     const rest = await untilSaved(page, s => s.timer.phase !== 'focus' && !!s.timer.session, 'rest start')
     restScenes.push(rest.timer.session.scene.sceneId)
     await inspectSpeech(page, rest.timer.session.scene.sceneId)

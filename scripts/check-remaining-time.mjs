@@ -136,7 +136,7 @@ export async function checkRemainingTime(browser, url, check, output) {
       record.elapsedMs === spent + 2 * minute && record.targetMs === record.elapsedMs)
     await button(dialog, '查看结果').click()
 
-    await button(page, '开始休息').click()
+    await button(page, '计时休息').click()
     await button(page, '暂停休息').waitFor()
     const rest = (await snapshot(page)).timer.session
     const tools = page.getByRole('dialog', { name: '专注工具', exact: true })

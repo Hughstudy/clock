@@ -1,18 +1,9 @@
 /* The reviewed controls sit in the current room; scene, journal and pause-only tools remain. */
-.home .fp-modes { display: flex; align-items: center; gap: 18px; margin-inline-end: auto; }
-.home .fp-modes button { position: relative; min-inline-size: 44px; min-block-size: 44px; padding: 0 2px;
-  border: 0; background: transparent; color: inherit; font: inherit; font-size: .9375rem; cursor: pointer; }
-.home .fp-modes button[aria-pressed='true']::after { content: ''; position: absolute; inset-block-end: 2px; inset-inline-start: 50%;
-  inline-size: 20px; block-size: 3px; border-radius: 3px; background: currentColor; translate: -50% 0; }
-.home .fp-modes button[aria-pressed='false'] { opacity: .85; }
-.home .fp-modes button:disabled { cursor: default; }
-.home:not([data-layout='readable'])[data-sky-ink='deep'] .fp-modes { color: #0a1120; }
-.home:not([data-layout='readable'])[data-sky-ink='light'] .fp-modes { color: #fff; }
 .home .fp-top .fp-tools-opener { font-size: .8125rem; padding-inline: 10px; }
 .home .fp-controls { grid-template-columns: minmax(0, 1fr) 6.5rem; gap: 12px; }
 .home .fp-primary .btn-primary { border-radius: 17px; }
 .home .fp-control-secondary > button { border-radius: 14px; background: transparent; font-size: .875rem; }
-.home .fp-end-placeholder { display: block; inline-size: 100%; min-block-size: var(--control-row); }
+.home .fp-controls--result .fp-start-optional-rest { font-weight: 500; box-shadow: none; }
 .home .fp-rest-duration { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none;
   min-block-size: 44px; padding: 0 8px; border: 0; border-radius: 12px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
 .home .fp-rest-duration svg { flex: none; }
@@ -30,12 +21,9 @@
 .home .fp-note-surface[data-layout='note'] .thought-form.thought-form--compact textarea:focus-visible {
   outline: none; box-shadow: inset 0 -2px 0 var(--whale); }
 @media (max-width: 360px) {
-  .home .fp-modes { gap: 10px; }
   .home .fp-controls { grid-template-columns: minmax(0, 1fr) 6rem; gap: 8px; }
 }
-.home[data-layout='readable'] .fp-modes { gap: 8px; }
 .home[data-layout='readable'][data-sky-ink] .fp-clock-phase { color: var(--ink); }
 .home[data-layout='readable'] .fp-top .fp-tools-opener { inline-size: 44px; block-size: 44px; padding: 0; overflow: hidden; font-size: 0; }
 .home[data-layout='readable'] .fp-top .fp-tools-opener::before { content: '•••'; font-size: 16px; }
 .home[data-layout='readable'] .fp-controls { grid-template-columns: minmax(0, 1fr); }
-.home[data-layout='readable'] .fp-control-secondary:has(.fp-end-placeholder) { display: none; }

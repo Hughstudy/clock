@@ -194,8 +194,8 @@ async function review(browser, url) {
   for (let i = 0; i < 11; i++) {
     const rest = i >= 8
     if (rest) {
-      await button(page.getByRole('group', { name: '计时模式', exact: true }), '休息').click()
-      await page.getByRole('button', { name: /^(开始休息|休息 \d+ 分钟)$/ }).click()
+      await button(page, '选择休息').click()
+      await button(page, '开始休息').click()
     } else {
       await button(page, '开始专注').click()
     }

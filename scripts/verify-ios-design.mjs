@@ -157,12 +157,13 @@ try {
   await button(p, '准备专注').waitFor(); const finished = (await snapshot(p)).records[0].sessionId
   await p.reload(); await button(p, '准备专注').waitFor()
   check('A recent automatic suggestion retains its actual result after reload', (await snapshot(p)).restSuggestionSessionId === finished)
-  await button(p, '准备专注').click(); await button(p.getByRole('group', { name: '计时模式' }), '休息').click(); await button(p, '开始休息').waitFor()
+  await button(p, '准备专注').click(); await button(p, '选择休息').click(); await button(p, '开始休息').waitFor()
   await p.reload(); await button(p, '开始休息').waitFor()
-  check('Explicit rest preparation never resurrects an old focus result', await button(p.getByRole('group', { name: '计时模式' }), '休息').getAttribute('aria-pressed') === 'true' && !await button(p, '准备专注').count())
+  check('Explicit rest preparation never resurrects an old focus result', await button(p, '返回专注').isVisible() &&
+    (await snapshot(p)).timer.phase === 'shortBreak' && !await button(p, '准备专注').count())
   await p.clock.fastForward(3601000); await p.reload(); await button(p, '开始休息').waitFor()
   check('Explicit rest remains selected after the automatic suggestion cutoff', (await snapshot(p)).timer.phase === 'shortBreak')
-  await button(p.getByRole('group', { name: '计时模式' }), '专注').click()
+  await button(p, '返回专注').click()
   // The sky follows the device clock, so the garden is at its darkest here.
   await p.clock.setSystemTime(new Date(2026, 10, 8, 20, 0, 0))
   let reviewedNight = false

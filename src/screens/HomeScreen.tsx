@@ -219,7 +219,7 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
   const identity = [view.sessionId ?? 'ready', view.phase, view.status, ended?.sessionId, preparingRest].join('/')
   const primary = !ready
     ? { label: paused ? (view.isBreak ? copy.resumeRest : copy.resumeFocus) : (view.isBreak ? copy.pauseRest : copy.pauseFocus), run: toggle }
-    : focusResult ? { label: copy.startRest, run: startRest }
+    : focusResult ? { label: copy.prepareFocus, run: () => dispatch({ type: 'prepare', phase: 'focus' }) }
     : preparingRest ? { label: copy.startRest, run: startRest }
     : { label: copy.startFocus, run: () => dispatch({ type: 'startFocus', durationMinutes: focusMinutes }) }
 
@@ -292,32 +292,35 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
         </div>
   )
   const voiceRow = <div key="voice" ref={voiceBox} className="fp-voice-slot" />
+  const restDuration = focusResult && <button type="button" className="fp-rest-duration" disabled={!canEdit || timerPending}
+    aria-label={`调整休息时长，当前 ${restMinutes} 分钟`} aria-haspopup="dialog" aria-expanded={panel === 'duration'}
+    onClick={event => show('duration', event.currentTarget)}>
+    休息 {panel === 'duration' && duration.ok ? duration.minutes : restMinutes} 分钟
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m5 15-1 5 5-1L20 8l-4-4zM14 6l4 4"/></svg>
+  </button>
   const statusRow = (
     <div key="status" className="fp-status" data-running={!ready}>
           {readyFocus && restEnded && <span>{copy.restElapsed} {formatMinutes(restEnded.elapsedMs)}</span>}
           {!readyFocus && <span>{statusLine}{!ready && !view.isBreak && view.step && <span className="fp-current-step" title={view.step}> · {copy.stepPrefix}{view.step}</span>}</span>}
-          {focusResult && <button type="button" className="fp-rest-duration" disabled={!canEdit || timerPending}
-            aria-label={`调整休息时长，当前 ${restMinutes} 分钟`} aria-haspopup="dialog" aria-expanded={panel === 'duration'}
-            onClick={event => show('duration', event.currentTarget)}>
-            休息 {panel === 'duration' && duration.ok ? duration.minutes : restMinutes} 分钟
-            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m5 15-1 5 5-1L20 8l-4-4zM14 6l4 4"/></svg>
-          </button>}
+          {restDuration}
         </div>
   )
   const controlsRow = (
-    <div key="controls" className="fp-controls" role="group" aria-label="计时控制">
+    <div key="controls" className={`fp-controls${focusResult ? ' fp-controls--result' : ''}`} role="group" aria-label="计时控制">
           <div className="fp-primary" ref={primaryRef}>
             <TimerActionButton identity={ready ? identity + '/' + focusMinutes + '/' + restMinutes : identity} primary disabled={!canEdit} busy={timerPending} onActivate={primary.run}>
               {timerPending ? '正在处理…' : primary.label}</TimerActionButton>
           </div>
           <div className="fp-control-secondary">
-            {focusResult ? <TimerActionButton identity={identity + 'prepareFocus'} className="pill pill--soft" disabled={!canEdit} busy={timerPending}
-              onActivate={() => dispatch({ type: 'prepare', phase: 'focus' })}>{copy.prepareFocus}</TimerActionButton>
+            {focusResult ?
+              <TimerActionButton identity={identity + '/rest/' + restMinutes} className="text-action fp-start-optional-rest" disabled={!canEdit} busy={timerPending}
+                onActivate={startRest}>计时休息</TimerActionButton>
               : !ready ? view.isBreak
                 ? <TimerActionButton identity={identity + 'end'} className="pill pill--soft" disabled={!canEdit} busy={timerPending} onActivate={() => dispatch({ type: 'end' })}>{copy.endRest}</TimerActionButton>
                 : <button type="button" className="pill pill--soft" disabled={!canEdit} aria-disabled={timerPending}
                   onClick={event => { if (!timerPending) show('end', event.currentTarget) }}>{uiText('UI05')}</button>
-              : <span className="fp-end-placeholder" aria-hidden="true" />}
+              : <TimerActionButton identity={identity + '/prepareMode'} className="text-action fp-prepare-mode" disabled={!canEdit} busy={timerPending}
+                onActivate={() => prepareMode(preparingRest ? 'focus' : 'rest')}>{preparingRest ? copy.focusMode : copy.restMode}</TimerActionButton>}
           </div>
         </div>
   )
@@ -328,10 +331,6 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
         onClick={event => { if (chrome.away && !(event.target as Element).closest('[data-touch-kind], [data-scene-book-trigger]')) chrome.callOut() }}>
         <div className="fp-top" {...awayAttrs}>
           <h1 className="sr-only">专注计时</h1>
-          <div className="fp-modes" role="group" aria-label="计时模式">
-            <button type="button" aria-pressed={!isRest} disabled={!canEdit || timerPending || (!ready && isRest)} onClick={() => prepareMode('focus')}>专注</button>
-            <button type="button" aria-pressed={isRest} disabled={!canEdit || timerPending || (!ready && !isRest)} onClick={() => prepareMode('rest')}>休息</button>
-          </div>
           {paused && <button ref={toolsButton} type="button" className="pill pill--glass fp-tools-opener"
             aria-label="专注工具" aria-haspopup="dialog" aria-expanded={panel === 'tools'} aria-controls={panel === 'tools' ? 'focus-pause-tools' : undefined}
             onClick={event => { if (panel === 'tools') close(); else show('tools', event.currentTarget) }}>专注工具</button>}

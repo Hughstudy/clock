@@ -153,7 +153,7 @@ try {
   await back(page)
   await press(page, '专注')
   await press(page, '准备专注')
-  await press(page.getByRole('group', { name: '计时模式', exact: true }), '休息')
+  await press(page, '选择休息')
   await press(page, '开始休息')
   await page.waitForFunction(k => JSON.parse(localStorage.getItem(k)).timer.session, key)
   const manual = (await snapshot(page)).timer.session
@@ -172,7 +172,7 @@ try {
   await back(page)
   await press(page, '专注')
   await fixTime(page, Date.parse('2026-11-03T23:59:00+08:00'))
-  await press(page.getByRole('group', { name: '计时模式', exact: true }), '休息')
+  await press(page, '选择休息')
   await press(page, '开始休息')
   await page.waitForFunction(k => JSON.parse(localStorage.getItem(k)).timer.session, key)
   const elapsed = (await snapshot(page)).timer.session

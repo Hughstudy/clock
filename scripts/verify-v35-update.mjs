@@ -47,7 +47,7 @@ try {
 
   // Make a recoverable independent draft while a rest is paused, then end
   // that rest so the draft is the only remaining update blocker.
-  await button(page.getByRole('group', { name: '计时模式' }), '休息').click()
+  await button(page, '选择休息').click()
   await button(page, '开始休息').click()
   await button(page, '暂停休息').click()
   await button(page, '记下想法').click()
