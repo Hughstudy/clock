@@ -84,7 +84,7 @@ export async function checkReadingChapter(browser, url) {
     await button(page, '结束专注').click()
     await button(page, '确认结束').click()
     await button(page, '开始专注').waitFor()
-    assert.match(await page.locator('.fp-status').innerText(), /上一段计时 21 分钟 15 秒 · 已保存/)
+    assert.match(await page.locator('.fp-result').innerText(), /^上一段计时\s+21 分钟 15 秒 · 已保存$/)
     await page.getByRole('button', { name: /^调整休息时长/ }).click()
     const restPicker = page.getByRole('dialog', { name: '调整休息时长' })
     assert.equal(await restPicker.getByRole('slider').getAttribute('aria-valuenow'), '5')

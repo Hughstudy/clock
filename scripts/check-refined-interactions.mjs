@@ -276,6 +276,39 @@ try {
       await resultPage.setViewportSize({ width, height })
       await resultPage.evaluate(size => { document.documentElement.style.fontSize = size }, font)
       await resultPage.clock.runFor(350)
+      const result = resultPage.locator('.fp-result')
+      await result.scrollIntoViewIfNeeded()
+      const receiptLayout = await result.evaluate(element => {
+        const title = element.querySelector('.fp-result__label')
+        const details = element.querySelector('.fp-result__details')
+        const home = element.closest('.home')
+        const textBox = node => {
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          return range.getBoundingClientRect()
+        }
+        const label = textBox(title), value = textBox(details)
+        const holder = element.getBoundingClientRect()
+        const plate = element.closest('.fp-plate').getBoundingClientRect()
+        const durationButton = home.querySelector('.fp-rest-duration')
+        const pencil = durationButton.getBoundingClientRect()
+        const durationLabel = document.createRange()
+        durationLabel.selectNodeContents(durationButton)
+        durationLabel.setEndBefore(durationButton.querySelector('svg'))
+        const durationText = [...durationLabel.getClientRects()].filter(box => box.width > 0)
+        const start = home.querySelector('.fp-primary button').getBoundingClientRect()
+        const rest = home.querySelector('.fp-start-optional-rest').getBoundingClientRect()
+        const aligned = home.dataset.layout === 'readable'
+          ? holder.bottom <= pencil.top + 1
+          : label.left >= start.left && Math.max(label.right, value.right) <= pencil.left &&
+            value.right <= start.right + 1 && durationText.length > 0 &&
+            durationText.every(box => Math.abs(box.top - durationText[0].top) <= 1) &&
+            Math.abs((pencil.left + pencil.right) / 2 - (rest.left + rest.right) / 2) <= 1
+        return title.textContent === '上一段计时' && details.textContent.includes('已保存') &&
+          Math.abs(label.left - value.left) <= 1 && label.bottom <= value.top + 1 &&
+          label.top >= plate.top - 1 && value.bottom <= Math.min(plate.bottom, holder.bottom) + 1 && aligned
+      })
+      check(`The ${reason} receipt at ${width}×${height} ${font || 'default'} text shows its label above elapsed time and save state with the rest control aligned`, receiptLayout)
       const targets = [button(resultPage, '开始专注'), button(resultPage, '计时休息'), restTime(resultPage)]
       let reachable = true
       for (const target of targets) {

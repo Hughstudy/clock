@@ -256,9 +256,7 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
   const timerSummary = ready ? preparingRest ? `准备休息 · ${restMinutes} 分钟` : `准备专注 · ${focusMinutes} 分钟${focusResult ? `；${copy.lastFocusElapsed} ${formatMinutes(focusResult.elapsedMs)}` : ''}`
     : `${PHASE_LABELS[view.phase]} · ${paused ? copy.paused : copy.running} · 剩余 ${formatClock(view.remainingMs)}`
   const focusTarget = view.totalMs % 60000 === 0 ? copy.target(view.totalMs / 60000) : `目标 ${formatClock(view.totalMs)}`
-  const statusLine = focusResult
-    ? `${copy.lastFocusElapsed} ${formatMinutes(focusResult.elapsedMs)} · ${focusResult.saved ? copy.savedRecord : copy.unsavedRecord}`
-    : preparingRest ? '准备休息'
+  const statusLine = preparingRest ? '准备休息'
     : ready ? null
     : `${PHASE_LABELS[view.phase]} · ${paused ? copy.paused : copy.running}${view.isBreak ? '' : ` · ${focusTarget}`}`
 
@@ -296,9 +294,14 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
     <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m5 15-1 5 5-1L20 8l-4-4zM14 6l4 4"/></svg>
   </button>
   const statusRow = (
-    <div key="status" className="fp-status" data-running={!ready}>
+    <div key="status" className={focusResult ? 'fp-status fp-status--result' : 'fp-status'} data-running={!ready}>
           {readyFocus && restEnded && <span>{copy.restElapsed} {formatMinutes(restEnded.elapsedMs)}</span>}
-          {statusLine && <span key={focusResult?.sessionId} className={focusResult ? 'fp-result' : undefined}>{statusLine}{!ready && !view.isBreak && view.step && <span className="fp-current-step" title={view.step}> · {copy.stepPrefix}{view.step}</span>}</span>}
+          {focusResult ? (
+            <div key={focusResult.sessionId} className="fp-result">
+              <span className="fp-result__label">{copy.lastFocusElapsed}</span>
+              <strong className="fp-result__details">{formatMinutes(focusResult.elapsedMs)} · {focusResult.saved ? copy.savedRecord : copy.unsavedRecord}</strong>
+            </div>
+          ) : statusLine && <span>{statusLine}{!ready && !view.isBreak && view.step && <span className="fp-current-step" title={view.step}> · {copy.stepPrefix}{view.step}</span>}</span>}
           {restDuration}
         </div>
   )
