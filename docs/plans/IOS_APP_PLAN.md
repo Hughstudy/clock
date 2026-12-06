@@ -2,9 +2,11 @@
 
 **Decision (owner, 2026-12-06):** build an iPhone-only iOS app by wrapping the existing React/Vite build with [Capacitor](https://capacitorjs.com/). The Web/PWA build on GitHub Pages continues from the same code. A SwiftUI or React Native rewrite was rejected: it would rebuild about 13,000 lines of TypeScript, the rough.js artwork and all eleven scenes, then keep two products in step.
 
-**Status:** Phase 0 scaffolding is in the repository. The Xcode build, simulator run and spike checks are pending until Xcode 27 is installed on the development Mac. No Phase 1 behavior has changed yet.
+**Real focus (owner, 2026-12-06):** during a running focus session the iPhone app can gently shield apps the user chose ([RULE-SHIELD](../prd/02-features.md#rule-shield)). It never fully blocks: every shield offers a way through. See §5.
 
-Product meaning stays in the [PRD](../prd/README.md); sequencing lives in [PLAN.md](../../PLAN.md). This plan does not approve the open choices listed in §6.
+**Status:** Phase 0 scaffolding is in the repository. The Xcode build, simulator run and spike checks are pending until Xcode 27 is installed on the development Mac. No Phase 1 behavior and no part of the shield is implemented yet.
+
+Product meaning stays in the [PRD](../prd/README.md); sequencing lives in [PLAN.md](../../PLAN.md). This plan does not approve the open choices listed in §7.
 
 ## 1. Platform requirements
 
@@ -16,7 +18,7 @@ Product meaning stays in the [PRD](../prd/README.md); sequencing lives in [PLAN.
 | Node.js for the CLI | 24 or later (CI already uses 24) | same |
 | Native dependencies | Swift Package Manager (`npx cap add ios --packagemanager SPM`); CocoaPods is not used | [SPM guide](https://capacitorjs.com/docs/ios/spm) |
 
-iOS 16 as the floor means Live Activities (iOS 16.1) are available to nearly every supported device.
+iOS 16 as the floor means Live Activities (iOS 16.1) and individual Screen Time authorization are available to nearly every supported device.
 
 ## 2. Build targets
 
@@ -34,7 +36,7 @@ The legacy install icons are drawn from the fan-made Whale-chan character, which
 
 ## 3. iPhone project settings (Phase 0)
 
-- **App ID** `io.github.hughstudy.clock` and **display name** `Whale Focus` are provisional working values, mirroring the Pages address and the current web title. The App ID becomes permanent at the first App Store Connect upload; confirm both first (§6).
+- **App ID** `io.github.hughstudy.clock` and **display name** `Whale Focus` are provisional working values, mirroring the Pages address and the current web title. The App ID becomes permanent at the first App Store Connect upload, and the Screen Time approval in §5 is granted per App ID. Confirm both first (§7).
 - **iPhone only:** `TARGETED_DEVICE_FAMILY = 1`.
 - **Portrait only**, matching the web manifest's `orientation: 'portrait'`.
 - **Light appearance** (`UIUserInterfaceStyle = Light`), matching `color-scheme: light`, so status-bar text stays dark on the `#f8faff` background in Dark Mode.
@@ -44,18 +46,69 @@ The legacy install icons are drawn from the fan-made Whale-chan character, which
 
 ## 4. Behavior that differs inside an iOS app
 
-1. **Saved data.** Capacitor's [storage guide](https://capacitorjs.com/docs/guides/storage) says web-view `localStorage` must be considered transient because iOS reclaims it when storage runs low. The snapshot lives there today (`src/adapters/browser-store.ts`). Phase 1 adds a small local Swift plugin that atomically writes the snapshot to a file in an App Group container, so a future widget can read it. `KeyValueStorage` is synchronous (`src/adapters/storage.ts`), but `transact` is already asynchronous. So the native store loads the file into memory before the first render, and an awaited flush runs before a commit reports saved. A failed flush stays pending and retries keep the same IDs. Keep the `whale-focus:snapshot` key. Do not change Capacitor's URL scheme, which would orphan any web-view data.
+1. **Saved data.** Capacitor's [storage guide](https://capacitorjs.com/docs/guides/storage) says web-view `localStorage` must be considered transient because iOS reclaims it when storage runs low. The snapshot lives there today (`src/adapters/browser-store.ts`). Phase 1 adds a small local Swift plugin that atomically writes the snapshot to a file in an App Group container. The shield extensions and a future widget can then read shared state. `KeyValueStorage` is synchronous (`src/adapters/storage.ts`), but `transact` is already asynchronous. So the native store loads the file into memory before the first render, and an awaited flush runs before a commit reports saved. A failed flush stays pending and retries keep the same IDs. Keep the `whale-focus:snapshot` key. Do not change Capacitor's URL scheme, which would orphan any web-view data.
 2. **Write lock.** `createLock` returns `null` without `navigator.locks`, and the store then deliberately stays read-only (`src/adapters/locks.ts`). The spike checks for the API inside the app's web view. If it is missing, the native build uses an in-process mutex. One web view means one writer, so this is not the racy storage flag the project rules forbid. The cross-tab `storage` listener is inert in the app.
-3. **Lock-screen alarm.** iOS suspends JavaScript in the background, so the Web Audio chime (`src/adapters/sound.ts`) cannot play at expiry. Phase 1 adds an alarm adapter using `@capacitor/local-notifications`.
+3. **Lock-screen alarm.** iOS suspends JavaScript in the background, so the Web Audio chime (`src/adapters/sound.ts`) cannot play at expiry. Phase 1 adds an alarm adapter using `@capacitor/local-notifications` (9.0).
    - It schedules one notification at the running session's deadline, keyed to the session ID.
    - Pause, end, settlement and replacement cancel it. Resume and remaining-time edits reschedule it. Nothing schedules the following session.
    - On launch and resume it reconciles pending notifications against the snapshot, so a stale alarm cannot fire.
+   - It uses `interruptionLevel: 'timeSensitive'`, with the Time Sensitive Notifications capability, so the alarm can reach a user who keeps an iPhone Focus on. Users can still turn this off per Focus.
    - Copy uses fixed texts UI43 and UI44 ([UI copy](../prd/03-ui.md)), and lock-screen text reports timer status only.
    - The sound is the existing three-note chime, exported as a bundled `.wav`. While the app is in the foreground, the in-app chime (`shouldChime`) stays the only sound.
    - Permission is requested only when the user turns reminders on. Sound defaults to off and new installations stay quiet. Settings shows the real permission state.
 4. **Lifecycle.** `@capacitor/app` resume and pause events join `onAppResume`/`onAppHide` (`src/adapters/lifecycle.ts`), so reconciliation does not depend on web-view visibility events alone.
 
-## 5. Phases
+## 5. Soft focus shield
+
+iOS has no public API for an app to switch on an iPhone Focus, so real focus uses Apple's Screen Time frameworks. The owner chose shielding chosen apps over silencing notifications, and required that users can always get through.
+
+### 5.1 Behavior
+
+| Session state | Shield |
+| --- | --- |
+| Preparation, results, rest (running or paused) | None |
+| Focus running | Every chosen app and category, minus those released in this session |
+| Focus paused | None |
+| Focus resumed | Re-applied, minus those released in this session |
+| Focus ended, expired or replaced | None; the released list is cleared |
+
+- **Opt-in.** Settings has a switch, a "choose apps" row and a truthful status: not set up, authorization denied or revoked, number chosen, or unavailable. It is off for new installations and asks for nothing until turned on. Turning it on requests individual Screen Time authorization, then opens Apple's `FamilyActivityPicker`. The app receives opaque tokens and never learns which apps were chosen.
+- **Bail-out.** The shield's secondary button (candidate text 「仍要打开」) releases that app for the rest of the session. The primary button closes the shielded app; iOS gives shields no way to open this app. Releasing writes nothing to the snapshot, records nothing and triggers no companion reaction.
+- **No consequences.** Shielding never pauses, ends or edits the timer. Neither shielding nor releasing changes elapsed time, mementos, rewards or later features.
+- **Copy** says only that focus is in progress, with no notes, small steps or feelings. It goes through [voice review](../prd/08-voice.md) before shipping.
+
+### 5.2 Architecture
+
+| Part | Responsibility |
+| --- | --- |
+| Main logic (TypeScript, pure) | One derivation from the snapshot: the current session's ID, kind, running or paused state and deadline. It drives the alarm (§4.3), the shield and a future Live Activity |
+| Native sync adapter | Runs after each saved commit and on launch and resume. Applies the derived state idempotently, keyed to the session ID. Never writes the snapshot, settles sessions or reacts to animation |
+| `FocusShield` local Capacitor plugin | Authorization status and request, picker, apply and clear (`ManagedSettingsStore.shield`), and scheduling the deadline monitor |
+| DeviceActivityMonitor extension | Lifts the shield at the deadline while the app is suspended |
+| ShieldConfiguration extension | The shield's gentle look and copy |
+| ShieldAction extension | Bail-out: removes that app's token from the store and records it as released for the session ID |
+| App Group storage | Selection, current session ID and deadline, released tokens. Device-local: not in the snapshot or backups, because tokens only work on the device that produced them |
+
+**Deadline monitor.** DeviceActivity schedules must last at least 15 minutes, which is longer than many sessions and remainders. The planned approach starts an activity at the deadline (deadline to deadline + 16 minutes) and lifts the shield in `intervalDidStart`. The alternative is a backdated interval that ends at the deadline. Both need real-device confirmation, including around midnight and time-zone changes.
+
+**Safety nets.**
+- The bail-out is always available.
+- Launch and resume reconciliation clears any shield when no focus is running.
+- Revoking Screen Time access in iOS Settings removes every shield.
+
+**Limits.**
+- A shield setting holds at most 50 app tokens.
+- The simulator cannot apply shields, so shield checks need a real iPhone.
+
+### 5.3 Entitlement
+
+The Family Controls capability uses a development entitlement for on-device testing. TestFlight and App Store builds need Apple's Family Controls (Distribution) approval, requested from the paid Developer Program account. Approval is granted per bundle ID: one request each for the app, the monitor extension, the shield configuration extension and the shield action extension. So the final App ID must be settled before requesting it. Expect roughly a week. Whether a free Apple ID can use the development entitlement still needs checking in Xcode.
+
+### 5.4 Acceptance
+
+T-CORE22–24 in [the acceptance spec](../prd/07-acceptance.md#t-core22), on a real iPhone, plus unit tests for the session derivation and sync decisions.
+
+## 6. Phases
 
 ### Phase 0 — shell and spike
 
@@ -75,9 +128,10 @@ The legacy install icons are drawn from the fan-made Whale-chan character, which
 
 ### Phase 1 — correct as an app
 
-- Native snapshot file store with flush, plus `storage.test.ts` cases for failed flush and retry.
+- Native snapshot file store in the App Group, with flush, plus `storage.test.ts` cases for failed flush and retry.
 - Lock fallback if §4.2 requires it.
-- Alarm adapter and a reminder preference. The preference is a PRD and snapshot decision (§6).
+- The session derivation and native sync adapter (§5.2), first driving the Time Sensitive alarm (§4.3).
+- A reminder preference. The preference is a PRD and snapshot decision (§7).
 - Lifecycle bridge; keyboard behavior tuned if the spike shows a problem.
 - Verification:
   - `npm test`
@@ -85,16 +139,23 @@ The legacy install icons are drawn from the fan-made Whale-chan character, which
   - simulator at small, standard and Pro Max sizes; 200% text; VoiceOver
   - on a physical iPhone: lock across expiry, the silent switch, and force-quit then reopen (T-CORE19)
 
-### Phase 2 — native extras (each needs its own go-ahead)
+### Phase 2 — soft focus shield (approved)
+
+- Family Controls capability, App Group and the three extensions.
+- `FocusShield` plugin, Settings rows and status, sync wiring, bail-out.
+- Deadline monitor confirmed on a real iPhone.
+- Verification: T-CORE22–24 on a real iPhone. Request distribution approval once the App ID is final.
+
+### Phase 3 — native extras (each needs its own go-ahead)
 
 - Haptics on petting, start and completion. Cues go through the presentation contract; the animation owner keeps its modules.
 - Live Activity and Dynamic Island countdown: a Swift widget extension plus a small bridge, showing timer status only.
 - A Home Screen widget, reading the App Group snapshot.
 - Backup and restore through the share sheet and Files (a P0 feature). This is also the only way to move existing PWA records into the app, because Safari's storage is separate from the app's.
 
-### Phase 3 — distribution
+### Phase 4 — distribution
 
-- **Developer account.** The Apple Developer Program is needed for TestFlight and the App Store. A free Apple ID can install on the owner's iPhone, but the install expires after 7 days.
+- **Developer account.** The Apple Developer Program is needed for TestFlight, the App Store and the Family Controls approvals. A free Apple ID can install on the owner's iPhone, but the install expires after 7 days.
 - **App Store Connect needs:**
   - a privacy policy URL (a Pages page works)
   - the "Data Not Collected" label, while there is no backend or analytics
@@ -102,22 +163,23 @@ The legacy install icons are drawn from the fan-made Whale-chan character, which
   - export compliance (no non-exempt encryption)
   - screenshots
   - Chinese metadata
-- **Review risk.** Guideline 4.2 rejects repackaged websites. The offline bundle and native alarms, plus any Phase 2 extras, address it.
+- **Review risk.** Guideline 4.2 rejects repackaged websites. The offline bundle, native alarms and the focus shield address it.
 - **China mainland.** Apple says MIIT requires an ICP filing number for some apps and publishes no exemption list. Leave the China mainland storefront off until a filing or ruling exists; other regions are unaffected.
 - **CI (optional).** A separate macOS workflow can build the app. The Pages workflow stays unchanged.
 
-## 6. Open decisions
+## 7. Open decisions
 
 | Decision | Blocks |
 | --- | --- |
-| Final product name and App ID | First App Store Connect upload |
+| Final product name and App ID | First App Store Connect upload; Family Controls distribution requests |
 | Original app icon from the blue companion | TestFlight external testing and the App Store |
-| Distribution target: own phone, TestFlight or App Store | Developer Program enrollment, Phase 3 |
+| Distribution target: own phone, TestFlight or App Store | Developer Program enrollment, Phase 4 |
 | Reminder preference: a new switch (default off) or the existing sound switch | Phase 1 alarm |
-| China mainland storefront | Phase 3 availability |
+| Shield copy: title, message and bail-out label | Shipping Phase 2 |
+| China mainland storefront | Phase 4 availability |
 | Commercial model (PRD lists one-time unlock as a direction) | Pricing and store setup |
 
-## 7. Phase 0 verification (2026-12-06)
+## 8. Phase 0 verification (2026-12-06)
 
 | Check | Result |
 | --- | --- |
@@ -130,8 +192,8 @@ The legacy install icons are drawn from the fan-made Whale-chan character, which
 
 Not yet verified: Xcode compilation (including the edited launch storyboard), WKWebView behavior, the simulator and physical devices. Browser-pane emulation is not WKWebView or device evidence.
 
-## 8. Boundaries
+## 9. Boundaries
 
-- Phase 0 and Phase 1 touch main-owned files only: build configuration, `src/adapters/`, central hooks, root composition and Settings.
-- Character art, poses and motion stay with the animation owner; Phase 2 haptics and Live Activity visuals are coordinated through the presentation contract.
-- Timer and accounting invariants are unchanged. Notifications and Live Activities are presentation of main-owned facts. They never settle sessions, grant credit or decide save success.
+- Phases 0–2 touch main-owned files only: build configuration, `src/adapters/`, central hooks, root composition, Settings and native code under `ios/`.
+- Character art, poses and motion stay with the animation owner; Phase 3 haptics and Live Activity visuals are coordinated through the presentation contract.
+- Timer and accounting invariants are unchanged. Notifications, shields and Live Activities only present main-owned facts. They never settle sessions, grant credit or decide save success.
