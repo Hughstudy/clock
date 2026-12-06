@@ -1,5 +1,7 @@
 # Engineering plan
 
+**iPhone app, 2026-12-06.** The owner chose an iPhone-only iOS app that wraps the existing React build with Capacitor; the Web/PWA build continues from the same code. Phase 0 adds Capacitor 9.1, a `native` Vite mode without the service worker or legacy icons, and an iPhone-only, portrait, light-appearance project generated with Swift Package Manager. Building and the simulator spike wait for Xcode 27. Durable native storage, lock-screen alarms and the lifecycle bridge follow in Phase 1. Name, App ID, icon, store distribution and commercialization remain open. See the [iPhone app plan](docs/plans/IOS_APP_PLAN.md).
+
 **Focus result card, 2026-12-03.** After focus ends, the card shows 「上一段计时」 on its own line above the actual elapsed time and save status. At standard text size, the rest duration and its pencil align above 「计时休息」. At larger text sizes the groups can wrap, keeping both the result and the controls readable. The blue 「开始专注」 and quieter 「计时休息」 retain their existing styles and actions. See the [Focus layout](docs/prd/03-ui.md).
 
 **Focus-start copy, 2026-12-02.** A genuinely new, saved focus start may show its eligible STA line even within the previous automatic 30-second cooldown. Node-copy preferences, visibility, panel and reader priority, persistence checks, event deduplication and random selection remain; an actual STA display updates the shared timestamp so immediate ending and rest copy stay quiet. Timer controls and session accounting are unchanged. See the [reproduction and verification](docs/verification/focus-start-copy.md).
@@ -114,11 +116,11 @@ Implementation, automated validation, emulated browser checks and deployment eac
 
 Complete a coherent phone journey: **start a small session → pause or capture a thought whenever needed → end with actual time recorded → rest or continue → revisit experiences, thoughts and favorites → back up and restore local data.** The blue companion has its own playful personality throughout. Users never need to work to keep it happy or take care of it.
 
-Deliver through the existing static Web/PWA application and GitHub Pages. Retain React 18, TypeScript, Vite, Strict Mode, rough.js, localStorage and the pure-logic/adapter/hook boundaries. Reuse the reliable timer core. No backend, accounts or cloud synchronization are included.
+Deliver through the existing static Web/PWA application and GitHub Pages, and through an iPhone app that wraps the same build with Capacitor (owner, 2026-12-06; see the [iPhone app plan](docs/plans/IOS_APP_PLAN.md)). Retain React 18, TypeScript, Vite, Strict Mode, rough.js, localStorage and the pure-logic/adapter/hook boundaries. Reuse the reliable timer core. No backend, accounts or cloud synchronization are included.
 
 P0 includes F1, F2, F3, the complete basic reward experience and preferences, backup/replacement restore/clear-all, reliable local data and phone usability. Encouragement and a participation counter alone do not complete the reward system or P0.
 
-Month filtering and thought search are part of the v35 interaction increment. Arbitrary-date ranges, individual focus-record deletion, CSV, backup merging and hiding seconds remain separate scope. Native applications, stores and commercialization require separate decisions. Exclude task trees, AI chat, growth/hunger/mood decay, streak pressure, multiple characters and decoration shops.
+Month filtering and thought search are part of the v35 interaction increment. Arbitrary-date ranges, individual focus-record deletion, CSV, backup merging and hiding seconds remain separate scope. The iPhone Capacitor app is approved; store distribution, Android and commercialization require separate decisions. Exclude task trees, AI chat, growth/hunger/mood decay, streak pressure, multiple characters and decoration shops.
 
 ## 4. Earlier proposals and their decision history
 

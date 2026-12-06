@@ -32,6 +32,7 @@ Screens and components render read-only views and dispatch intent. Hooks coordin
 | Defaults and bounds | `data/app-spec.json`, `logic/spec.ts` | Runtime settings are validated independently of legacy artwork |
 | Retained install icon | `test/fixtures/legacy-icon.json`, `test/legacy-icon.ts`, `test/icon.test.ts` | Tooling only; retain provenance; generated public SVG must match byte-for-byte |
 | Browser checks and visual review | `scripts/`, `scripts/lib/browser.mjs` | All tools use the same explicit executable/channel policy |
+| iPhone app shell | `capacitor.config.json` and `vite.config.ts` (`native` mode) at the repository root, `ios/App/` | The same React build at base `/`, without the service worker or legacy icons. Native effects belong in `adapters/`. See the [iPhone app plan](plans/IOS_APP_PLAN.md) |
 
 Paths in the table are relative to `src/` unless another prefix is present.
 

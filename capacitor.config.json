@@ -1,0 +1,6 @@
+{
+  "appId": "io.github.hughstudy.clock",
+  "appName": "Whale Focus",
+  "webDir": "dist-native",
+  "backgroundColor": "#f8faff"
+}

@@ -53,7 +53,7 @@ See [PLAN.md](PLAN.md) for scope, invariants and acceptance checks, and
 
 ## Develop
 
-Requires Node.js 20.19+ (CI uses Node 24).
+Requires Node.js 20.19+ for the web app (CI uses Node 24). The iPhone tooling (Capacitor 9) needs Node.js 24+ and Xcode 27+.
 
 ```bash
 npm ci            # install from the lockfile
@@ -74,6 +74,16 @@ BASE_PATH=/clock/ npm run build && BASE_PATH=/clock/ npm run preview
 `npm run icons` redraws `public/favicon.svg` from Whale-chan's face and
 regenerates the PNG install icons from it. A test fails if the SVG drifts from
 the drawing data.
+
+## iPhone app
+
+The iPhone app wraps the same build with Capacitor; see the [iPhone app plan](docs/plans/IOS_APP_PLAN.md).
+Its bundle has no service worker or legacy install icons, and the GitHub Pages build is unchanged.
+
+```bash
+npm run ios:sync  # typecheck, build dist-native/ at base / and copy it into ios/
+npm run ios:open  # open the Xcode project, then run it on an iPhone simulator or device
+```
 
 ## Code structure
 
