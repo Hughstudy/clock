@@ -15,13 +15,13 @@ export function useTideMotion(elapsedMs: number, paused: boolean, reduced: boole
     const breathe = (part: string, low: Keyframe, high: Keyframe) =>
       root.querySelector(part)!.animate([{ ...low, easing }, { ...high, offset: rise, easing }, low],
         { duration: rhythm.cycleMs, iterations: TIDE_MS / rhythm.cycleMs, fill: 'both' })
-    const expression = (part: string, open: Keyframe, closed: Keyframe) =>
+    const expression = (part: string, open: Keyframe, closed: Keyframe, from = 100, to = 750) =>
       root.querySelector(part)!.animate([
         { ...open, offset: 0 },
-        { ...open, offset: 100 / TIDE_MS, easing },
-        { ...closed, offset: 750 / TIDE_MS },
-        { ...closed, offset: 1 - 780 / TIDE_MS, easing },
-        { ...open, offset: 1 - 60 / TIDE_MS }, open,
+        { ...open, offset: from / TIDE_MS, easing },
+        { ...closed, offset: to / TIDE_MS },
+        { ...closed, offset: 1 - to / TIDE_MS, easing },
+        { ...open, offset: 1 - from / TIDE_MS }, open,
       ], { duration: TIDE_MS, fill: 'both' })
 
     tracks.current = [
@@ -32,8 +32,11 @@ export function useTideMotion(elapsedMs: number, paused: boolean, reduced: boole
       // Only the white patch moves, about two CSS pixels at the reference size.
       breathe('.tide-belly', { transform: 'none' }, { transform: 'scale(1.013, 1.033)' }),
       breathe('.tide-belly-glow', { opacity: .09 }, { opacity: .23 }),
-      expression('.tide-awake', { transform: 'none', opacity: 1 }, { transform: 'scaleY(.06)', opacity: 0 }),
-      expression('.tide-lids', { opacity: 0 }, { opacity: 1 }),
+      // Bring the pupils level with the lid arcs before switching the two
+      // drawings. The catchlights disappear before the closed line fills in.
+      expression('.tide-awake', { transform: 'none' }, { transform: 'translateY(2px) scaleY(.12)' }, 100, 630),
+      expression('.tide-awake', { opacity: 1 }, { opacity: 0 }, 545, 625),
+      expression('.tide-lids', { opacity: 0 }, { opacity: 1 }, 580, 685),
       expression('.tide-smile', { transform: 'scale(1.16, 1.33)' }, { transform: 'none' }),
     ]
     return () => {

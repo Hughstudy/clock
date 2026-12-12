@@ -10,6 +10,8 @@ function inspectBreath(root) {
   const belly = root.querySelector('.tide-belly')
   const sun = root.querySelector('.tide-sun')
   const foam = root.querySelector('.tide-foam')
+  const eye = root.querySelector('.tide-awake')
+  const lid = root.querySelector('.tide-lids')
   const tracks = root.getAnimations({ subtree: true }).filter(track => track.playState === 'paused')
   const saved = tracks.map(track => track.currentTime)
   const sample = ms => {
@@ -19,6 +21,8 @@ function inspectBreath(root) {
       belly: -belly.getBoundingClientRect().top,
       sun: sun.getBoundingClientRect().width,
       foam: foam.getBoundingClientRect().top,
+      eye: Number(getComputedStyle(eye).opacity),
+      lid: Number(getComputedStyle(lid).opacity),
     }
   }
   try {
@@ -32,7 +36,11 @@ function inspectBreath(root) {
       return low < rising && rising < high && high > falling && falling > end &&
         Math.abs(end - low) < (high - low) * 0.02
     }
-    return { steady, sun: cycle('sun'), foam: cycle('foam'), belly: cycle('belly'),
+    const expression = [0, 400, 600, 800, 30_000, 59_200, 59_400, 59_600, 59_950].map(sample)
+    const eyes = expression[0].eye === 1 && expression.at(-1).eye === 1 &&
+      expression.slice(3, 6).every(frame => frame.lid === 1) &&
+      expression.every(frame => Math.min(frame.eye, frame.lid) < .2)
+    return { steady, eyes, sun: cycle('sun'), foam: cycle('foam'), belly: cycle('belly'),
       travel: (frames[2].belly - frames[0].belly) / initial[0].height }
   } finally {
     tracks.forEach((track, index) => { track.currentTime = saved[index] })
@@ -97,6 +105,7 @@ export async function checkTide(browser, url, check) {
     await page.keyboard.press('Escape')
     await tools.waitFor({ state: 'hidden' })
     const breath = await guide.evaluate(inspectBreath)
+    check('The eyes close once and reopen at the end without a second outline over the pupils', breath.eyes)
     check('The head, body, both hands and feet hold their seated pose throughout a breath', breath.steady)
     check('The sun and foam advance for four seconds and retreat for six', breath.sun && breath.foam)
     check('Only a small belly rise follows the breath and returns to rest',
