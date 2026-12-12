@@ -1,7 +1,7 @@
 import { focusCopy as copy } from '../data/focus-copy'
 import { startTide, tideCopy } from '../data/tide'
 import { TideGuide, TideInvitation, TideSoundButton } from '../components/TideGuide'
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { EncouragementReader } from '../components/EncouragementReader'
 import { DurationRuler } from '../components/DurationRuler'
 import { RemainingTimeEditor, type RemainingEdit } from '../components/RemainingTimeEditor'
@@ -16,7 +16,7 @@ import { BlueCompanion } from '../components/companion/BlueCompanion'
 import { CompanionFeedback } from '../components/companion/CompanionFeedback'
 import { SceneRecordBook } from '../components/scene-journal/SceneRecordBook'
 import { sceneSettingFor } from '../components/companion/CompanionScenery'
-import { useSceneLight } from '../hooks/companion/useSceneLight'
+import { useFocusLight } from '../hooks/companion/useSceneLight'
 import type { SaveState, Thought } from '../contracts/focus'
 import type { QuoteFavoritesController } from '../contracts/favorites'
 import { uiText } from '../data/ui-copy'
@@ -247,7 +247,7 @@ export function HomeScreen({ active, view, tideSound, result, linkedThoughts, de
     : `${phaseName} · ${paused ? copy.paused : copy.running}${view.isBreak ? '' : ` · ${focusTarget}`}`
 
   const setting = companion.sceneryEnabled ? sceneSettingFor(scene?.id) : 'plain'
-  const light = useSceneLight(tide || setting === 'plain' ? null : setting, view.night)
+  const { coast, sceneStyle, skyInk } = useFocusLight(tide ? 'coast' : setting, view.night)
   const journal = <SceneRecordBook coastal={!!tide} place={companion.sceneryEnabled ? scene?.id ?? 'ready' : 'plain'}
     active={active && (!panel || panel === 'tools')} onOpen={onOpenRecords} />
 
@@ -305,7 +305,7 @@ export function HomeScreen({ active, view, tideSound, result, linkedThoughts, de
         </div>
   )
   return (
-    <section className="screen home" style={light ? { '--sky': light.sky, '--floor': light.floor } as CSSProperties : undefined} data-tone={tone} data-setting={setting} data-sky-ink={light?.skyInk ?? 'default'} data-panel={panel ?? ''} data-ready-focus={ready} data-chrome={chrome.away ? 'away' : 'shown'} data-arriving={chrome.arriving} aria-label="专注计时">
+    <section className="screen home" style={sceneStyle} data-tone={tone} data-setting={setting} data-sky-ink={skyInk} data-panel={panel ?? ''} data-ready-focus={ready} data-chrome={chrome.away ? 'away' : 'shown'} data-arriving={chrome.arriving} aria-label="专注计时">
       {/* While the card is away, a tap on the room brings it back. A pat on the companion stays a pat. */}
       <div ref={sceneBox} className="fp-scene" data-tide={!!tide} data-setting={setting} data-chrome={chrome.away ? 'away' : 'shown'}
         onClick={event => { if (chrome.away && !(event.target as Element).closest('[data-touch-kind], [data-scene-book-trigger]')) chrome.callOut() }}>
@@ -328,7 +328,7 @@ export function HomeScreen({ active, view, tideSound, result, linkedThoughts, de
             primaryRef.current?.querySelector('button')?.focus({ preventScroll: true })
           }} />}
         {spoken && <ShortCompanionMessage voiceRef={voiceBox} text={spoken.text} onRead={target => { setMessage(spoken.text); show('message', target) }} />}
-        {tide ? <TideGuide key={view.sessionId} tide={tide} paused={paused} active={active} reducedMotion={reducedMotion} journal={journal} /> : <div className="fp-art">
+        {tide && coast ? <TideGuide key={view.sessionId} tide={tide} light={coast} paused={paused} active={active} reducedMotion={reducedMotion} journal={journal} /> : <div className="fp-art">
           {journal}
           <CompanionFeedback feedback={companion.feedback} reducedMotion={reducedMotion} renderCharacter={(presentation, keyboardPat) =>
               <BlueCompanion presentation={presentation} keyboardPat={keyboardPat} cueId={companion.cue?.id} scene={scene}

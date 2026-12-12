@@ -20,17 +20,20 @@ export function nightLevel(minutes: number): number {
 }
 
 export type SceneLightKey = 'washTop' | 'washBottom' | 'floor' | 'viewSky' | 'viewFar' | 'viewNear' | 'far' | 'near' | 'hedge' | 'leaf' | 'groundLine' | 'groundMark'
-type Stop = Readonly<Record<SceneLightKey, string>>
-export interface SceneLightPalette {
+// The page extends the top and bottom of each illustration. Other pigments
+// belong to the artwork, so the coast need not supply orchard colors.
+type Stop<K extends string> = Readonly<Record<K | 'washTop' | 'floor', string>>
+export interface SceneLightPalette<K extends string = SceneLightKey> {
   /** Full daylight, twilight, full night. */
-  stops: readonly [Stop, Stop, Stop]
+  stops: readonly [Stop<K>, Stop<K>, Stop<K>]
   /** Strength of a multiply wash over the room at the same three points. */
   dim: readonly [number, number, number]
   dimTint: string
 }
 export type SkyInk = 'default' | 'deep' | 'light'
-export interface SceneLight {
-  colors: Record<SceneLightKey, string>
+export interface SceneLight<K extends string = SceneLightKey> {
+  night: number
+  colors: Stop<K>
   dim: number
   dimTint: string
   sun: number
@@ -68,16 +71,16 @@ export function contrastRatio(a: string, b: string): number {
 }
 export const SKY_INK: Readonly<Record<SkyInk, string>> = { default: '#2c4a78', deep: '#0a1120', light: '#ffffff' }
 
-export function resolveSceneLight(palette: SceneLightPalette, night: number): SceneLight {
+export function resolveSceneLight<K extends string>(palette: SceneLightPalette<K>, night: number): SceneLight<K> {
   const n = Math.min(1, Math.max(0, Number.isFinite(night) ? night : 0))
   const [day, twilight, dark] = palette.stops
   const [from, to, t] = n < 0.5 ? [day, twilight, n * 2] as const : [twilight, dark, (n - 0.5) * 2] as const
-  const colors = Object.fromEntries((Object.keys(day) as SceneLightKey[]).map(key => [key, mixHex(from[key], to[key], t)])) as Record<SceneLightKey, string>
+  const colors = Object.fromEntries((Object.keys(day) as (keyof Stop<K>)[]).map(key => [key, mixHex(from[key], to[key], t)])) as Stop<K>
   const dim = n < 0.5 ? palette.dim[0] + (palette.dim[1] - palette.dim[0]) * n * 2 : palette.dim[1] + (palette.dim[2] - palette.dim[1]) * (n - 0.5) * 2
   const sky = multiplyHex(colors.washTop, palette.dimTint, dim)
   const skyInk: SkyInk = contrastRatio(SKY_INK.default, sky) >= 4.5 ? 'default' : contrastRatio(SKY_INK.deep, sky) >= 4.5 ? 'deep' : 'light'
   return {
-    colors, dim, dimTint: palette.dimTint, sky, skyInk,
+    night: n, colors, dim, dimTint: palette.dimTint, sky, skyInk,
     floor: multiplyHex(colors.floor, palette.dimTint, dim),
     sun: 1 - smooth((n - 0.2) / 0.4),
     moon: smooth((n - 0.45) / 0.4),

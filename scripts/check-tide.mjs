@@ -59,6 +59,12 @@ export async function checkTide(browser, url, check) {
   const live = page.locator('p[aria-live]')
   const guide = page.locator('.tide-guide')
   const phase = guide.locator('.tide-cue strong')
+  const scenery = page.locator('.home [data-scenery]:not(.blue-companion__outgoing *)')
+  const coast = guide.locator('.tide-coast')
+  const moonOpacity = () => guide.evaluate(root => {
+    const moon = root.querySelector('.tide-moon')
+    return moon ? Number(getComputedStyle(moon).opacity) : 0
+  })
   const tracks = () => guide.evaluate(root => root.getAnimations({ subtree: true }).length)
   const progress = () => guide.evaluate(async root => {
     const tracks = root.getAnimations({ subtree: true }).filter(track => track.effect?.target instanceof SVGElement)
@@ -68,9 +74,15 @@ export async function checkTide(browser, url, check) {
   const frozen = (tracks, elapsed) => tracks.length >= 3 && tracks.every(track =>
     track.state === 'paused' && Math.abs(track.ms - elapsed) < 250)
   try {
-    await page.clock.install({ time: new Date('2026-12-12T12:00:00+08:00') })
+    // It is afternoon in UTC but already night on this device.
+    await page.clock.install({ time: new Date('2026-12-12T21:00:00+08:00') })
     await page.goto(url)
+    await button('开始专注').waitFor()
+    const night = await scenery.getAttribute('data-night')
     await button('开始专注').tap()
+    await button('暂停专注').waitFor()
+    check('Preparation and the running focus activity both show local night',
+      night === '1' && await scenery.getAttribute('data-night') === night)
     await button('结束专注').tap()
     await button('确认结束').tap()
     await button('先不用').waitFor()
@@ -88,6 +100,9 @@ export async function checkTide(browser, url, check) {
     const start = await saved()
     const id = start.timer.session.id
     await live.filter({ hasText: '吸气' }).waitFor()
+    check('Opening the coast preserves the same local night with a visible moon and white countdown',
+      await coast.getAttribute('data-night') === night && await moonOpacity() > 0 &&
+      await page.locator('.home[data-sky-ink="light"] .fp-digits').evaluate(el => getComputedStyle(el).color === 'rgb(255, 255, 255)'))
     check('An active guide has a single live region and moving water', await live.count() === 1 &&
       await phase.innerText() === '吸气' && await tracks() > 0 && (await page.title()).includes('潮汐呼吸'))
     await page.clock.fastForward(4400)
@@ -107,9 +122,21 @@ export async function checkTide(browser, url, check) {
     const breath = await guide.evaluate(inspectBreath)
     check('The eyes close once and reopen at the end without a second outline over the pupils', breath.eyes)
     check('The head, body, both hands and feet hold their seated pose throughout a breath', breath.steady)
-    check('The sun and foam advance for four seconds and retreat for six', breath.sun && breath.foam)
+    check('The moon and foam advance for four seconds and retreat for six', breath.sun && breath.foam)
     check('Only a small belly rise follows the breath and returns to rest',
       breath.belly && breath.travel > 0.001 && breath.travel < 0.05)
+    await page.setViewportSize({ width: 320, height: 568 })
+    check('On a short phone the paused clock fits between Tools and Settings', await page.locator('.fp-digits').evaluate(el => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      const digits = range.getBoundingClientRect()
+      const controls = [...document.querySelectorAll('.home .fp-top button')]
+      return digits.width > 0 && controls.length === 2 && controls.every(button => {
+        const b = button.getBoundingClientRect()
+        return b.width >= 44 && b.height >= 44 && (b.right <= digits.left || b.left >= digits.right || b.bottom <= digits.top)
+      })
+    }))
+    await page.setViewportSize({ width: 375, height: 812 })
     await page.clock.fastForward(90_000)
     const held = await progress()
     check('Paused time advances neither the guide nor its animations',
@@ -118,9 +145,24 @@ export async function checkTide(browser, url, check) {
     await page.reload()
     await button('继续引导').waitFor()
     const restored = (await saved()).timer.session
-    check('Pause and reload preserve the exact guide and remaining time', restored.status === 'paused' &&
+    check('Pause and reload preserve the night sky, exact guide and remaining time', restored.status === 'paused' &&
       restored.id === id && restored.remainingMs === paused.remainingMs && restored.remainingMs > 0 &&
+      await phase.innerText() === '已暂停' && frozen(await progress(), elapsed) &&
+      await coast.getAttribute('data-night') === night && await moonOpacity() > 0)
+    // The sky follows wall time through dawn even though the playhead is frozen.
+    const dawn = Date.parse('2026-12-13T06:00:00+08:00')
+    await page.clock.fastForward(dawn - await page.evaluate(() => Date.now()))
+    await guide.locator('.tide-coast[data-night="0.5"]').waitFor()
+    check('At local dawn the paused shore is halfway between night and day',
       await phase.innerText() === '已暂停' && frozen(await progress(), elapsed))
+    await page.clock.fastForward(60 * 60_000)
+    await guide.locator('.tide-coast[data-night="0"]').waitFor()
+    const morning = (await saved()).timer.session
+    check('Daylight removes the moon without spending any paused breathing time',
+      await moonOpacity() === 0 && morning.id === id && morning.status === 'paused' &&
+      morning.remainingMs === paused.remainingMs && frozen(await progress(), elapsed))
+    const daylight = await guide.evaluate(inspectBreath)
+    check('The morning sun and foam still follow the same breathing cycle', daylight.sun && daylight.foam)
     await button('继续引导').tap()
     await button('暂停引导').waitFor()
     const deadline = (await saved()).timer.session.deadline
@@ -133,7 +175,8 @@ export async function checkTide(browser, url, check) {
       resumed.every(track => track.state === 'running' && track.ms > elapsed && Math.abs(track.ms - runningMs) < 1000))
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.locator('.app[data-reduced-motion="true"]').waitFor()
-    check('Reduced motion keeps the resumed phase but stops every guide animation', await phase.innerText() === '呼气' && !await tracks())
+    check('Reduced motion keeps daylight and the resumed phase but stops every guide animation',
+      await coast.getAttribute('data-night') === '0' && await moonOpacity() === 0 && await phase.innerText() === '呼气' && !await tracks())
     for (let i = 1; i < 6; i++) {
       await seek(i * 10_000 + 500)
       await live.filter({ hasText: '吸气' }).waitFor()
@@ -148,6 +191,7 @@ export async function checkTide(browser, url, check) {
     await page.reload()
     await button('开始专注').waitFor()
     const final = await saved()
+    check('Returning to focus preparation keeps the same morning light', await scenery.getAttribute('data-night') === '0')
     const [memory] = final.restMemories
     check('A late return completes exactly one 60-second rest with no extra focus or unattended chain',
       !final.timer.session && final.restMemories.length === 1 && memory.sessionId === id && memory.elapsedMs === 60_000 &&

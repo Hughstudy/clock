@@ -9,12 +9,19 @@
 .home .fp-control-secondary .fp-start-optional-rest { display: grid; justify-items: center; align-content: center; gap: 1px;
   padding: 3px 0; font-size: .9375rem; font-weight: 600; color: var(--whale-deep); line-height: 1.3; }
 .home .fp-start-optional-rest span { font-size: .75rem; font-weight: 500; color: var(--muted); }
-/* Only the landscape fills the viewport. The sun, seat and touch surfaces
+/* Only the landscape fills the viewport. The disk, seat and touch surfaces
    have independent aspect ratios so a shorter screen cannot squash the pose. */
-.home:has(.fp-scene[data-tide="true"]) { --sky: #93c8e2; --floor: #ffeacb; }
-.home .fp-scene[data-tide="true"] { background: var(--sky); }
-.home .fp-scene[data-tide="true"] :is(.fp-clock-phase, .fp-digits) { color: #244c68; transition: none; }
+.home[data-sky-ink] .fp-scene[data-tide="true"] { background: var(--sky); }
+.home[data-sky-ink] .fp-scene[data-tide="true"] :is(.fp-clock-phase, .fp-digits) { color: var(--tide-ink); transition: none; }
 .home .fp-scene[data-tide="true"] .fp-clock-phase::before { display: none; }
+/* The SVG overflows its viewBox. Keep the clock on the exact sky color used
+   for contrast, even as the halo expands at the end of an inhale. */
+.home:not([data-layout='readable']) .fp-scene[data-tide="true"]::before {
+  content: ''; position: absolute; z-index: 2; pointer-events: none;
+  inset: 0 0 auto; height: calc(var(--tide-start, 120px) + 24px);
+  background: radial-gradient(ellipse 11rem 80px at 50% calc(var(--tide-start, 120px) - 60px), var(--sky) 72%, transparent);
+  opacity: var(--tide-shade);
+}
 .home .tide-guide {
   position: absolute; z-index: 1; inset: var(--tide-start, 120px) 0 var(--art-clear);
   pointer-events: none; container-type: size; isolation: isolate;
@@ -56,7 +63,7 @@
 
 /* At large type, leave the full readout above a side-by-side guide. */
 .home[data-layout='readable'] .tide-guide {
-  top: var(--clock-space); bottom: 0; overflow: hidden; background: #ffeacb;
+  top: var(--clock-space); bottom: 0; overflow: hidden; background: var(--floor);
 }
 .home[data-layout='readable'] .tide-cue { left: 24%; top: 50%; }
 .home[data-layout='readable'] .tide-cue svg { width: min(102cqw, 10rem); }
@@ -67,7 +74,7 @@
 }
 @media (orientation: landscape) and (min-aspect-ratio: 6/5) {
   .home:not([data-layout='readable']):has(.fp-scene[data-tide="true"]) {
-    background: linear-gradient(#93c8e2, #c3dfde 31%, #ffe6ca 61%, #ffeacb);
+    background: linear-gradient(var(--sky), var(--tide-air) 31%, var(--tide-sand) 61%, var(--floor));
   }
   .home:not([data-layout='readable']) .fp-scene[data-tide="true"] { margin-inline-end: var(--plate-w); background: transparent; }
   .home:not([data-layout='readable']) .tide-coast {

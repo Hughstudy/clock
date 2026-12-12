@@ -173,6 +173,8 @@ body { background: var(--paper); }
   .home:not([data-layout='readable']) .fp-scene { --clock-top: 20px; }
   .home:not([data-layout='readable']) .fp-top { pointer-events: none; }
   .home:not([data-layout='readable']) .fp-top button { pointer-events: auto; }
+  /* The paused clock shares this row. Keep the center clear of both buttons. */
+  .home:not([data-layout='readable']) .fp-top .fp-tools-opener { margin-inline-end: auto; }
 }
 /* The plate: one translucent card floating at the bottom of the scene; its bottom padding is
    the floating tab bar's room. The blur lives on a pseudo-element so a fixed panel inside is

@@ -1,5 +1,9 @@
 # Engineering plan
 
+**Light at the shore, 2026-12-12.** Preparation, focus and the [breathing guide](docs/prd/03-ui.md#tide-shoreline) now share the device's local daylight level. The sky, sea, reflections and sand change together. A pale moon takes the place of the sun after dusk. The same disk follows the breath throughout. A paused session can span dawn without spending time or restarting the guide.
+
+The clock needs an even patch of sky at twilight. Sampling the rendered scene revealed that the halo could wash out white digits despite the palette passing the contrast tests. The revised scene keeps the sky color behind the digits. At 320 × 568 the paused tools button also moved to the opposite side of the clock to keep all digits visible.
+
 **Seated breathing by the sea, 2026-12-12.** The owner approved a single shoreline scene for the [one-minute guide](docs/prd/02-features.md#rule-rest). Replace the small seascape above the character and the independently animated rest activity. Keep the invitation above the companion before the guide starts. During each of six breaths, the sun expands and the waves come in over four seconds, then the sun contracts and the water recedes over six. Keep the phase label and countdown legible throughout. The seated companion closes its eyes at the start and opens them at the end. Only the white belly moves with each breath, by about 2 px at the reference size. Hold the head, torso, hands and feet still. Reduced motion keeps a static scene with the same timed cues.
 
 Use the existing session clock for the picture and optional surf. Retain the underlying rest scene assignment for Records, the original short break identity and actual elapsed time. A visual transition must never delay a control, settle a timer or create a record. See the [visual acceptance criteria](docs/prd/07-acceptance.md#t-core29). Earlier reviews below describe the original guide.

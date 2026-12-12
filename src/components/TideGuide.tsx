@@ -1,13 +1,14 @@
 import { memo, type ReactNode, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { tideCopy as copy } from '../data/tide'
+import type { TideLight } from '../data/tide-light'
 import { useHeadSpeech } from '../hooks/useHeadSpeech'
 import { useTideMotion } from '../hooks/useTideMotion'
 import type { SurfStatus } from '../adapters/tide-sound'
 import type { TideView } from '../logic/tide'
 import { TimerActionButton } from './TimerActionButton'
 import { TideCompanion } from './companion/TideCompanion'
-import { TideCoast, TideSun } from './companion/TideCoast'
+import { TideCoast, TideOrb } from './companion/TideCoast'
 import '../styles/tide.css'
 
 interface InvitationProps {
@@ -65,6 +66,7 @@ export function TideSoundButton({ status, toggle }: { status: SurfStatus; toggle
 
 interface GuideProps {
   tide: TideView
+  light: TideLight
   paused: boolean
   active: boolean
   reducedMotion: boolean
@@ -72,10 +74,10 @@ interface GuideProps {
 }
 
 /** The sand, journal and sitter share one ground plane, separate from the tide. */
-const SeatedCompanion = memo(function SeatedCompanion() {
+const SeatedCompanion = memo(function SeatedCompanion({ shadow }: { shadow: string }) {
   return <svg className="tide-figure" viewBox="0 276 390 312" aria-hidden="true" strokeLinecap="round">
-    <ellipse cx="185" cy="550" rx="141" ry="20" fill="#c79077" opacity=".18"/>
-    <ellipse cx="185" cy="550" rx="116" ry="14" fill="#ba8064" opacity=".22"/>
+    <ellipse cx="185" cy="550" rx="141" ry="20" fill={shadow} opacity=".18"/>
+    <ellipse cx="185" cy="550" rx="116" ry="14" fill={shadow} opacity=".22"/>
     <g transform="translate(347 546) rotate(19)">
       <ellipse cy="6" rx="14" ry="3.6" fill="#b98162" opacity=".33"/>
       <path d="M-4 6 Q-17 -1 -11 -5 Q-11 -10 -6 -9 Q-3 -13 1 -10 Q7 -12 9 -7 Q16 -5 10 1 L3 6Z" fill="#ffb190" stroke="#dc8f77" strokeWidth="1.1"/>
@@ -90,18 +92,18 @@ const SeatedCompanion = memo(function SeatedCompanion() {
   </svg>
 })
 
-export function TideGuide({ tide, paused, active, reducedMotion, journal }: GuideProps) {
+export function TideGuide({ tide, light, paused, active, reducedMotion, journal }: GuideProps) {
   const art = useTideMotion(tide.elapsedMs, paused || !active, reducedMotion)
   const [pat, setPat] = useState(0)
   return <div ref={art} className="tide-guide" data-phase={tide.phase} data-paused={paused}>
-    <TideCoast/>
+    <TideCoast light={light}/>
     <div className="tide-cue">
-      <TideSun/>
+      <TideOrb light={light}/>
       <strong>{paused ? '已暂停' : copy[tide.phase]}</strong>
       {!paused && tide.seconds > 0 && <span>{tide.seconds} 秒</span>}
     </div>
     <div className="tide-seat">
-      <SeatedCompanion/>
+      <SeatedCompanion shadow={light.colors.shadow}/>
       <button type="button" className="tide-pat" aria-label="摸摸蓝色伙伴" onClick={() => setPat(n => n + 1)}>
         {(pat > 0 || reducedMotion) && <svg key={pat} aria-hidden="true" viewBox="-16 -13 32 28">
           <path d="M0 -6 C-9 -16 -17 -2 0 10 C17 -2 9 -16 0 -6Z" fill="#ffbaa4" stroke="#a6624f" strokeWidth="1.5"/>

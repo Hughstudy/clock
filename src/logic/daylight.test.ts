@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SCENE_LIGHT } from '../data/scene-light'
+import { TIDE_LIGHT } from '../data/tide-light'
 import { contrastRatio, mixHex, multiplyHex, nightLevel, resolveSceneLight, SKY_INK } from './daylight'
 
 const at = (hour: number, minute = 0) => hour * 60 + minute
@@ -47,6 +48,21 @@ describe('day and night from the device clock', () => {
       const light = resolveSceneLight(SCENE_LIGHT.garden, step / 32)
       expect(light.sun + light.moon).toBeLessThanOrEqual(1.2)
     }
+  })
+
+  it('lights the shore and focus scenes together and keeps both readouts legible through twilight', () => {
+    for (let step = 0; step <= 32; step++) {
+      const night = step / 32
+      const coast = resolveSceneLight(TIDE_LIGHT, night)
+      const { sun, moon, stars } = resolveSceneLight(SCENE_LIGHT.garden, night)
+      expect(coast).toMatchObject({ night, sun, moon, stars })
+      expect(contrastRatio(SKY_INK[coast.skyInk], coast.sky), `coast at ${step}/32`).toBeGreaterThanOrEqual(4.5)
+      expect(contrastRatio('#315266', coast.colors.disk)).toBeGreaterThanOrEqual(4.5)
+      expect(coast.sky).toBe(coast.colors.washTop)
+      expect(coast.floor).toBe(coast.colors.floor)
+    }
+    expect(resolveSceneLight(TIDE_LIGHT, 0)).toMatchObject({ sky: '#93c8e2', floor: '#ffeacb' })
+    expect(resolveSceneLight(TIDE_LIGHT, 1)).toMatchObject({ sky: '#1c2850', floor: '#5b5f80', skyInk: 'light' })
   })
 
   it('keeps the original daylight colors unchanged', () => {
