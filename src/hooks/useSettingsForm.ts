@@ -23,6 +23,8 @@ export interface SettingsForm {
   fields: DurationField[]
   soundEnabled: boolean
   setSoundEnabled: (on: boolean) => void
+  tideSoundEnabled: boolean
+  setTideSoundEnabled: (on: boolean) => void
   motionEnabled: boolean
   setMotionEnabled: (on: boolean) => void
   encouragementEnabled: boolean
@@ -92,6 +94,8 @@ export function useSettingsForm(saved: Settings, dispatch: (action: UserAction) 
     fields,
     soundEnabled: settings.soundEnabled,
     setSoundEnabled: (on) => save({ soundEnabled: on }),
+    tideSoundEnabled: settings.tideSoundEnabled,
+    setTideSoundEnabled: (on) => save({ tideSoundEnabled: on }),
     motionEnabled: settings.motionEnabled,
     setMotionEnabled: (on) => save({ motionEnabled: on }),
     encouragementEnabled: settings.encouragementEnabled,

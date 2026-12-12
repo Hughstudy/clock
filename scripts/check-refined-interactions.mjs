@@ -4,6 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { build, preview } from 'vite'
 import { holdFocusCard, launchChromium, showFocusTools } from './lib/browser.mjs'
 import { focusTime, prepareMinutes, setPickerMinutes, applyPickerMinutes } from './focus-duration-actions.mjs'
+import { checkTideSound } from './check-tide-sound.mjs'
 import { checkTide } from './check-tide.mjs'
 import { checkDurationRuler } from './check-duration-ruler.mjs'
 import { checkRemainingTime } from './check-remaining-time.mjs'
@@ -63,6 +64,7 @@ try {
   const url = `http://127.0.0.1:${server.httpServer.address().port}/clock/`
   // Keep the newer timing, concurrency, expiry and pause-tools behavior under test.
   await checkTide(browser, url, check)
+  await checkTideSound(browser, url, check)
   await checkRemainingTime(browser, url, check, output)
   holdFocusCard(browser)
   await checkDurationRuler(browser, url, check)

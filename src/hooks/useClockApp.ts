@@ -7,6 +7,8 @@ import { createChime } from '../adapters/sound'
 import type { Persistence, StoreNotice } from '../adapters/storage'
 import type { SaveState } from '../contracts/focus'
 import { spec } from '../data/spec'
+import { startTide } from '../data/tide'
+import { isTide } from '../logic/tide'
 import { applyAction, expiredSessionResult, resolveSessionResult, shouldChime, standingFocusResult, type AppAction, type FavoriteAction, type SessionResult, type ThoughtAction, type ThoughtChange } from '../logic/app'
 import { feedbackFromTransition, type AppFeedbackEvent } from '../logic/feedback-host'
 import type { FeedbackEvent } from '../logic/feedback'
@@ -82,7 +84,7 @@ const EMPTY_RESTS: readonly RestMemory[] = []
 const EMPTY_FAVORITES: readonly SavedQuote[] = []
 const TIMER_COMMANDS = new Set(['start', 'startFocus', 'startBreak', 'pause', 'resume', 'end', 'skipBreak', 'prepare', 'adjustRemaining'])
 
-export function useClockApp(): ClockApp {
+export function useClockApp(armTideSound: (sessionId: string) => void): ClockApp {
   const [store] = useState(() => openBrowserStore(spec))
   const [chime] = useState(createChime)
   const [view, setView] = useState(() => ({
@@ -323,13 +325,18 @@ export function useClockApp(): ClockApp {
   const dispatch = useCallback((action: UserAction) => {
     if (store.status.persistence === 'read-only') return
     const { timer, datasetGeneration } = view.snapshot
-    if (action.type === 'start' || action.type === 'startFocus' || action.type === 'startBreak' || action.type === 'resume') chime.unlock()
+    if (view.snapshot.settings.soundEnabled &&
+        (action.type === 'start' || action.type === 'startFocus' || action.type === 'startBreak' || action.type === 'resume')) chime.unlock()
     if (action.type === 'updateSettings' && action.patch.soundEnabled === true) chime.unlock()
     switch (action.type) {
       case 'start':
       case 'startFocus':
-      case 'startBreak':
-        return void commit({ ...action, sessionId: newId(), timeZone: currentTimeZone(), expectedPhase: timer.phase, generation: datasetGeneration })
+      case 'startBreak': {
+        const sessionId = newId()
+        if (action.type === 'startBreak' && action.phase === startTide.phase && action.durationMinutes === startTide.durationMinutes &&
+            view.snapshot.settings.tideSoundEnabled) armTideSound(sessionId)
+        return void commit({ ...action, sessionId, timeZone: currentTimeZone(), expectedPhase: timer.phase, generation: datasetGeneration })
+      }
       case 'retrySave':
         return recover('user')
       case 'adjustRemaining':
@@ -339,6 +346,9 @@ export function useClockApp(): ClockApp {
         return
       case 'resume':
       case 'end':
+        if (action.type === 'resume' && timer.session?.status === 'paused' &&
+            isTide(timer.phase, timer.session.initialDurationMs ?? timer.session.durationMs, timer.session.durationMs) &&
+            view.snapshot.settings.tideSoundEnabled) armTideSound(timer.session.id)
         if (timer.session) void commit({ type: action.type, sessionId: timer.session.id, generation: datasetGeneration })
         return
       case 'skipBreak':
@@ -364,7 +374,7 @@ export function useClockApp(): ClockApp {
       case 'updateSettings':
         return commit({ ...action, generation: datasetGeneration })
     }
-  }, [store, commit, chime, view.snapshot, recover])
+  }, [store, commit, chime, view.snapshot, recover, armTideSound])
 
   const durable = store.durableSnapshot?.datasetGeneration === view.snapshot.datasetGeneration ? store.durableSnapshot : null
   return { ...view, saveState, feedbackEvent, thoughtResult, thoughtReceipts, submitThought, submitFavorite, dispatch, result,

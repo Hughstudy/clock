@@ -1,6 +1,6 @@
 import { focusCopy as copy } from '../data/focus-copy'
 import { startTide, tideCopy } from '../data/tide'
-import { TideGuide, TideInvitation } from '../components/TideGuide'
+import { TideGuide, TideInvitation, TideSoundButton } from '../components/TideGuide'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { EncouragementReader } from '../components/EncouragementReader'
 import { DurationRuler } from '../components/DurationRuler'
@@ -29,6 +29,7 @@ import { useSceneFit } from '../hooks/useSceneFit'
 import { spec } from '../data/spec'
 import type { SessionResult, UserAction } from '../hooks/useClockApp'
 import type { Thoughts } from '../hooks/useThoughts'
+import type { useTideSound } from '../hooks/useTideSound'
 import type { TimerView } from '../hooks/useViews'
 
 type Panel = 'tools' | 'duration' | 'remaining' | 'end' | 'thought' | 'thoughts' | 'encouragement' | 'message' | 'status' | null
@@ -36,6 +37,7 @@ type Panel = 'tools' | 'duration' | 'remaining' | 'end' | 'thought' | 'thoughts'
 interface Props {
   active: boolean
   view: TimerView
+  tideSound: ReturnType<typeof useTideSound>
   result: SessionResult | null
   linkedThoughts: readonly Thought[]
   /** Count of default-duration changes requested so far; orders them against picks here. */
@@ -63,7 +65,7 @@ const titles = { duration: copy.durationTitle, end: copy.endQuestion, thought: c
  * time, the choices for this moment and grouped timer controls. Input, reading,
  * confirmation and data details share one local task surface.
  */
-export function HomeScreen({ active, view, result, linkedThoughts, defaultsIntent, companion, thoughts,
+export function HomeScreen({ active, view, tideSound, result, linkedThoughts, defaultsIntent, companion, thoughts,
   reducedMotion, canEdit, saveState, timerPending = false, favorites, onTaskChange, systemNoticeSummary = null, systemNotices, dispatch, onSettings, onOpenRecords }: Props) {
   const [task, setTask] = useState<Panel>(null)
   const choice = useDurationChoice(defaultsIntent)
@@ -307,6 +309,7 @@ export function HomeScreen({ active, view, result, linkedThoughts, defaultsInten
         onClick={event => { if (chrome.away && !(event.target as Element).closest('[data-touch-kind], [data-scene-book-trigger]')) chrome.callOut() }}>
         <div className="fp-top" {...awayAttrs}>
           <h1 className="sr-only">专注计时</h1>
+          {tide && !paused && <TideSoundButton status={tideSound.status} toggle={tideSound.toggle} />}
           {paused && <button ref={toolsButton} type="button" className="pill pill--glass fp-tools-opener"
             aria-label="专注工具" aria-haspopup="dialog" aria-expanded={panel === 'tools'} aria-controls={panel === 'tools' ? 'focus-pause-tools' : undefined}
             onClick={event => { if (panel === 'tools') close(); else show('tools', event.currentTarget) }}>专注工具</button>}

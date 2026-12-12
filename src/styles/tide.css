@@ -37,3 +37,17 @@
 .home[data-layout='readable'] .fp-voice-slot:has(.tide-question) { order: -1; }
 .home[data-layout='readable'] .tide-question { font-size: .875rem; }
 .home[data-layout='readable'] .tide-answers > button { font-size: .8125rem; }
+
+.home .fp-top .tide-sound {
+  margin-inline-end: auto; padding-inline: 10px; gap: 5px; min-inline-size: 44px;
+  display: inline-flex; align-items: center; justify-content: center; font-size: .8125rem;
+}
+.home .fp-top .tide-sound[aria-pressed='true'] { background: #275f9e; color: white; }
+.home .fp-top .tide-sound[data-sound='blocked'] { color: #804621; background: var(--paper); }
+@media (max-width: 359px), (orientation: landscape) and (max-width: 740px) {
+  .home:not([data-layout='readable']) .fp-top .tide-sound { padding-inline: 8px; gap: 4px; }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  .home[data-layout='readable'] .fp-top .tide-sound { padding-inline: 8px; gap: 3px; }
+  .home[data-layout='readable'] .fp-top .tide-sound span[aria-hidden] { display: none; }
+}

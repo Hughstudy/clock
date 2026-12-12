@@ -4,6 +4,8 @@ import { Notices } from './components/Notices'
 import { TabBar, type Screen } from './components/TabBar'
 import { TimerEndedBanner, timerEndedText } from './components/TimerEndedBanner'
 import { cancelSceneJournal } from './components/scene-journal/navigation'
+import { createTideSound } from './adapters/tide-sound'
+import { useTideSound } from './hooks/useTideSound'
 import { tideCopy } from './data/tide'
 import { focusCopy } from './data/focus-copy'
 import { useFeedback } from './hooks/useFeedback'
@@ -33,7 +35,8 @@ function changesFocusDefault(action: UserAction): boolean {
 }
 
 export function App() {
-  const app = useClockApp()
+  const [tidePlayer] = useState(createTideSound)
+  const app = useClockApp(tidePlayer.arm)
   const { screen, navigate, back } = useScreenNavigation()
   const recordsVisit = useRef<BookVisit | null>(null)
   const visitGeneration = useRef(app.snapshot.datasetGeneration)
@@ -78,6 +81,7 @@ export function App() {
   const linkedThoughts = useMemo(() => statsView.thoughtDays.flatMap(day => day.entries.flatMap(entry =>
     entry.kind === 'thought' && entry.thought.sessionId === focusId ? [entry.thought] : [])), [statsView.thoughtDays, focusId])
   const companion = useFeedback(app, { active: screen === 'home', automaticVisible: !timerView.tide && !focusTaskOpen && !thoughts.open, completedProgress: timerView.completedProgress })
+  const tideSound = useTideSound(tidePlayer, timerView, app.timerPending, companion.visible, form)
   const motion = useMotionPreference(app.snapshot.settings.motionEnabled)
   const pwa = usePwaUpdate()
   useStatusExpiry(pwa.offlineReady && !pwa.updateReady ? 'offline-ready' : null, pwa.dismiss)
@@ -209,7 +213,7 @@ export function App() {
           <>
             {/* Settings is a sheet over Focus, so Focus stays in view behind it, out of reach. */}
             <div hidden={screen === 'stats'} {...(screen === 'settings' ? { inert: '' } : {})}>
-              <HomeScreen key={app.snapshot.datasetGeneration} view={timerView} companion={companion} thoughts={thoughts} reducedMotion={motion.reducedMotion}
+              <HomeScreen key={app.snapshot.datasetGeneration} view={timerView} tideSound={tideSound} companion={companion} thoughts={thoughts} reducedMotion={motion.reducedMotion}
                 active={screen === 'home'} result={app.result} linkedThoughts={linkedThoughts} defaultsIntent={defaultsIntent}
                 favorites={favorites} timerPending={app.timerPending} onTaskChange={setFocusTaskOpen}
                 systemNoticeSummary={systemNoticeSummary} systemNotices={notices}
@@ -222,7 +226,7 @@ export function App() {
               systemNoticeSummary={systemNoticeSummary} systemNotices={notices}
               persistence={app.persistence} notice={app.notice} hasSaveError={!!app.saveError}
               showArt={app.snapshot.settings.sceneVarietyEnabled} />}
-            {screen === 'settings' && <SettingsScreen form={form} canEdit={canEdit} onBack={() => openScreen('home', '.home .fp-top .pill--icon', true)}
+            {screen === 'settings' && <SettingsScreen form={{ ...form, setTideSoundEnabled: tideSound.setEnabled }} canEdit={canEdit} onBack={() => openScreen('home', '.home .fp-top .pill--icon', true)}
               systemNoticeSummary={settingsNoticeSummary} systemNotices={notices} />}
           </>
         )}

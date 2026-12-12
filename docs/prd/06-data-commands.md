@@ -210,7 +210,8 @@
 | ACT-C06/cancel_invalid | 非法输入/恢复上次有效值 | none | 无业务写入 | 编辑缓冲不等于生效偏好；非法值不写，程序恢复不生成新意图 |
 | ACT-C06/commit | 提交合法默认时长 | preferences.patch | app_preferences | 只写实际变化字段，focus_default_min真正变化才清last_focus_min；活动目标不变；仅请求允许且真正变化的字段 |
 | ACT-C07/reset | 明确恢复默认时长 | preferences.reset_durations | app_preferences | 25/5/15与last_focus_min=NULL原子处理；即使净值相同也通知本来源准备态重核，不顺带改声音/展示 |
-| ACT-C08/sound | 设置声音开启或关闭 | preferences.patch | app_preferences | 只允许sound_enabled和row_revision净变化，不持久化系统播放许可结果；仅请求允许且真正变化的字段 |
+| ACT-C08/sound | 设置到时提示音开启或关闭 | preferences.patch | app_preferences | 只允许sound_enabled和row_revision净变化，不持久化系统播放许可结果；仅请求允许且真正变化的字段 |
+| ACT-C08/tide_sound | 在设置或引导中开关海浪声 | preferences.patch | app_preferences | 原型只更新 `tideSoundEnabled`。播放重试不改偏好，不写计时或历史 |
 | ACT-C08/preview | 主动试听 | none | 无业务写入 | 只是播放能力验证，不模拟到期、不写声音偏好、历史或故事 |
 | ACT-C09/motion | 应用减少动态 | preferences.patch | app_preferences | 只有明确偏好更新对应列；隐藏不冻结剧情、不删除所得，系统减少动态另外组合；仅请求允许且真正变化的字段 |
 | ACT-C09/scene | 显示/隐藏场景 | preferences.patch | app_preferences | 只有明确偏好更新对应列；隐藏不冻结剧情、不删除所得，系统减少动态另外组合；仅请求允许且真正变化的字段 |

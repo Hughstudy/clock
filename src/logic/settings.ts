@@ -8,6 +8,7 @@ export function defaultSettings(spec: Spec): Settings {
   return {
     durationsMinutes,
     soundEnabled: spec.timer.soundEnabledDefault,
+    tideSoundEnabled: spec.timer.tideSoundEnabledDefault,
     motionEnabled: spec.presentation.motionEnabledDefault,
     encouragementEnabled: spec.presentation.encouragementEnabledDefault,
     sceneVarietyEnabled: spec.presentation.sceneVarietyEnabledDefault,
@@ -54,17 +55,18 @@ export function sanitizeSettings(raw: unknown, spec: Spec): { settings: Settings
 
   // These additive preferences were absent in older data. Missing is a normal
   // upgrade; malformed values still report a repair for raw-data backup.
-  const optional = (key: 'motionEnabled' | 'encouragementEnabled' | 'sceneVarietyEnabled'): boolean => {
+  const optional = (key: 'tideSoundEnabled' | 'motionEnabled' | 'encouragementEnabled' | 'sceneVarietyEnabled'): boolean => {
     const value = raw[key]
     if (typeof value === 'boolean') return value
     if (value !== undefined) issues.push(`settings.${key}`)
     return defaults[key]
   }
+  const tideSoundEnabled = optional('tideSoundEnabled')
   const motionEnabled = optional('motionEnabled')
   const encouragementEnabled = optional('encouragementEnabled')
   const sceneVarietyEnabled = optional('sceneVarietyEnabled')
 
-  return { settings: { durationsMinutes, soundEnabled, motionEnabled, encouragementEnabled, sceneVarietyEnabled }, issues }
+  return { settings: { durationsMinutes, soundEnabled, tideSoundEnabled, motionEnabled, encouragementEnabled, sceneVarietyEnabled }, issues }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -75,6 +77,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export interface SettingsPatch {
   durationsMinutes?: Partial<Record<Phase, number>>
   soundEnabled?: boolean
+  tideSoundEnabled?: boolean
   motionEnabled?: boolean
   encouragementEnabled?: boolean
   sceneVarietyEnabled?: boolean
@@ -88,13 +91,15 @@ export function applySettingsPatch(current: Settings, patch: SettingsPatch, spec
     if (isValidDuration(phase, value, spec)) durationsMinutes[phase] = value
   }
   const soundEnabled = typeof patch.soundEnabled === 'boolean' ? patch.soundEnabled : current.soundEnabled
+  const tideSoundEnabled = typeof patch.tideSoundEnabled === 'boolean' ? patch.tideSoundEnabled : current.tideSoundEnabled
   const motionEnabled = typeof patch.motionEnabled === 'boolean' ? patch.motionEnabled : current.motionEnabled
   const encouragementEnabled = typeof patch.encouragementEnabled === 'boolean' ? patch.encouragementEnabled : current.encouragementEnabled
   const sceneVarietyEnabled = typeof patch.sceneVarietyEnabled === 'boolean' ? patch.sceneVarietyEnabled : current.sceneVarietyEnabled
-  return { durationsMinutes, soundEnabled, motionEnabled, encouragementEnabled, sceneVarietyEnabled }
+  return { durationsMinutes, soundEnabled, tideSoundEnabled, motionEnabled, encouragementEnabled, sceneVarietyEnabled }
 }
 
 export function sameSettings(a: Settings, b: Settings): boolean {
-  return a.soundEnabled === b.soundEnabled && a.motionEnabled === b.motionEnabled && a.encouragementEnabled === b.encouragementEnabled && a.sceneVarietyEnabled === b.sceneVarietyEnabled &&
+  return a.soundEnabled === b.soundEnabled && a.tideSoundEnabled === b.tideSoundEnabled &&
+    a.motionEnabled === b.motionEnabled && a.encouragementEnabled === b.encouragementEnabled && a.sceneVarietyEnabled === b.sceneVarietyEnabled &&
     PHASES.every((p) => a.durationsMinutes[p] === b.durationsMinutes[p])
 }

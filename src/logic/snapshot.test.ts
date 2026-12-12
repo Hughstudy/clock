@@ -31,7 +31,18 @@ function legacy(version: number) {
   }
 }
 
-describe('snapshot v11 and migration', () => {
+describe('snapshot v12 and migration', () => {
+  it('keeps waves off in earlier v12 data with chimes enabled and round-trips an explicit choice', () => {
+    const current = sample()
+    const { tideSoundEnabled: _, ...previous } = current.settings
+    const old = { ...current, version: 12, settings: { ...previous, soundEnabled: true } }
+    expect(decodeSnapshot(JSON.stringify(old), spec, ctx)).toEqual({
+      kind: 'ok', snapshot: { ...current, settings: { ...old.settings, tideSoundEnabled: false } }, issues: [],
+    })
+    const optedIn = { ...current, settings: { ...current.settings, tideSoundEnabled: true } }
+    expect(decodeSnapshot(encodeSnapshot(optedIn), spec, ctx)).toEqual({ kind: 'ok', snapshot: optedIn, issues: [] })
+  })
+
   it('keeps v10 plans, elapsed work and the paused position verbatim, without inventing edits', () => {
     const current = sample()
     const previous = { ...current, version: 10 }

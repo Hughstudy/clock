@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { tideCopy as copy } from '../data/tide'
 import { useHeadSpeech } from '../hooks/useHeadSpeech'
 import { useTideMotion } from '../hooks/useTideMotion'
+import type { SurfStatus } from '../adapters/tide-sound'
 import type { TideView } from '../logic/tide'
 import { TimerActionButton } from './TimerActionButton'
 import '../styles/tide.css'
@@ -42,6 +43,22 @@ export function TideInvitation({ sessionId, voiceRef, readable, disabled, onAcce
     </div>
     {!inScene && voiceRef.current && createPortal(content, voiceRef.current)}
   </>
+}
+
+/** A gesture here can retry a blocked output without touching the running timer. */
+export function TideSoundButton({ status, toggle }: { status: SurfStatus; toggle: () => void }) {
+  const playing = status === 'playing'
+  const blocked = status === 'blocked'
+  const hint = blocked ? copy.blocked : playing ? copy.playing : copy.play
+  return <button type="button" className="pill pill--glass tide-sound" aria-label={copy.surf}
+    aria-pressed={playing} aria-describedby="tide-audio-hint" title={hint} data-sound={status} onClick={toggle}>
+    <svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 9h4l5-4v14l-5-4H3Z" />
+      {playing ? <path d="M15.5 9a4 4 0 0 1 0 6M18.5 6a8 8 0 0 1 0 12" /> : <path d="m16 10 5 5m0-5-5 5" />}
+    </svg>
+    <span aria-hidden="true">{blocked ? copy.retry : copy.surf}</span>
+    <span className="sr-only" id="tide-audio-hint">{hint}</span>
+  </button>
 }
 
 /** A small seascape in the speech reserve. Only the water, sun and outer ripples move. */

@@ -6,8 +6,14 @@ describe('parseSpec', () => {
   it('accepts the shipped data file', () => {
     const spec = parseSpec(raw)
     expect(spec.timer.longBreakEvery).toBe(4)
+    expect(spec.timer.tideSoundEnabledDefault).toBe(false)
     expect(spec.timer.completionSoundWindowMs).toBe(60_000)
     expect(spec.presentation.motionEnabledDefault).toBe(true)
+  })
+
+  it('rejects a non-boolean wave sound default', () => {
+    const timer = { ...raw.timer, tideSoundEnabledDefault: 'false' }
+    expect(() => parseSpec({ ...raw, timer })).toThrow(/timer\.tideSoundEnabledDefault/)
   })
 
   it('names the invalid field', () => {

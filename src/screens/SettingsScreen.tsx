@@ -117,6 +117,16 @@ export function SettingsScreen({ form, canEdit, onBack, systemNoticeSummary, sys
         </div>
         <p className="hint" role="status">{sound.message || '试听不改变声音开关，也不影响计时。'}</p>
 
+        <div className="settings-group">
+          <label className="switch-row settings-row">
+            <span>潮汐呼吸海浪声</span>
+            <input type="checkbox" role="switch" className="switch" disabled={!canEdit}
+              checked={form.tideSoundEnabled} aria-describedby="tide-sound-hint"
+              onChange={(e) => form.setTideSoundEnabled(e.target.checked)} />
+          </label>
+        </div>
+        <p id="tide-sound-hint" className="hint">海浪声只在呼吸引导时播放，也可以在引导中随时开关。</p>
+
         <h2 className="settings-subhead">伙伴</h2>
         <div className="settings-group">
           <label className="switch-row settings-row">

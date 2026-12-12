@@ -307,7 +307,7 @@ describe('settings updates', () => {
       [T0, { type: 'updateSettings', patch: { durationsMinutes: { shortBreak: 6 } } }],
       [T0, { type: 'updateSettings', patch: { soundEnabled: false } }],
     ])
-    expect(s.settings).toEqual({ durationsMinutes: { focus: 30, shortBreak: 6, longBreak: 15 }, soundEnabled: false, motionEnabled: true, encouragementEnabled: true, sceneVarietyEnabled: true })
+    expect(s.settings).toEqual({ durationsMinutes: { focus: 30, shortBreak: 6, longBreak: 15 }, soundEnabled: false, tideSoundEnabled: false, motionEnabled: true, encouragementEnabled: true, sceneVarietyEnabled: true })
   })
 
   it('ignores out-of-range values', () => {
@@ -462,6 +462,7 @@ describe('shouldChime', () => {
   it('chimes for a fresh completion when sound is on', () => {
     const fresh = createSnapshot(spec).settings
     expect(shouldChime(completion, T0, fresh, spec)).toBe(false)
+    expect(shouldChime(completion, T0, { ...fresh, tideSoundEnabled: true }, spec)).toBe(false)
     const settings = { ...fresh, soundEnabled: true }
     expect(shouldChime(completion, T0 + 500, settings, spec)).toBe(true)
     expect(shouldChime(completion, T0 + spec.timer.completionSoundWindowMs + 1, settings, spec)).toBe(false)

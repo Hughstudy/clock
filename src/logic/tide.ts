@@ -13,9 +13,13 @@ export function tideRhythm(inhaleMs: number, exhaleMs: number): TideRhythm {
   return Object.freeze({ inhaleMs, cycleMs })
 }
 
+export function isTide(phase: Phase, initialMs: number, totalMs: number) {
+  return phase === 'shortBreak' && initialMs === TIDE_MS && totalMs === TIDE_MS
+}
+
 export function tideView(phase: Phase, initialMs: number, totalMs: number, remainingMs: number, rhythm: TideRhythm) {
   // Leave longer legacy timers and prior in-session adjustments intact.
-  if (phase !== 'shortBreak' || initialMs !== TIDE_MS || totalMs !== TIDE_MS) return null
+  if (!isTide(phase, initialMs, totalMs)) return null
   const elapsedMs = Math.max(0, Math.min(TIDE_MS, TIDE_MS - remainingMs))
   const { cycleMs, inhaleMs } = rhythm
   const offset = elapsedMs % cycleMs

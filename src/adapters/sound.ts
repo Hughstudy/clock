@@ -8,7 +8,7 @@ export interface Chime {
 
 type AudioContextConstructor = new () => AudioContext
 
-function browserAudioContext(): AudioContextConstructor | undefined {
+export function browserAudioContext(): AudioContextConstructor | undefined {
   return (
     window.AudioContext ??
     (window as unknown as { webkitAudioContext?: AudioContextConstructor }).webkitAudioContext

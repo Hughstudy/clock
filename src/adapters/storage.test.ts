@@ -908,7 +908,7 @@ describe('SnapshotStore recovery', () => {
     const raw = { version: 2, revision: 3, writer: 'x', settings: { durationsMinutes: { focus: 30, shortBreak: 5, longBreak: 15 }, soundEnabled: 'yes' }, timer: { phase: 'focus', session: null, completedFocusCount: 0 }, completions: [] }
     storage.data.set(KEY, JSON.stringify(raw))
     const store = tab(storage, 'a')
-    expect(store.snapshot.settings).toEqual({ durationsMinutes: { focus: 30, shortBreak: 5, longBreak: 15 }, soundEnabled: false, motionEnabled: true, encouragementEnabled: true, sceneVarietyEnabled: true })
+    expect(store.snapshot.settings).toEqual({ durationsMinutes: { focus: 30, shortBreak: 5, longBreak: 15 }, soundEnabled: false, tideSoundEnabled: false, motionEnabled: true, encouragementEnabled: true, sceneVarietyEnabled: true })
     expect(store.status.notice).toEqual({ kind: 'repaired', fields: ['settings.soundEnabled'], backupKey: `${KEY}:backup:${T0}` })
   })
 
@@ -1042,6 +1042,21 @@ describe('durable early ends and recovery', () => {
     expect(stored(storage).participations).toHaveLength(1)
     expect(stored(storage).records[0]?.elapsedMs).toBe(20_000)
   })
+  it('keeps concurrent wave and chime preferences through a duration reset and reload', async () => {
+    const storage = new MemoryStorage(), lock = sharedLock()
+    const a = tab(storage, 'a', lock), b = tab(storage, 'b', lock)
+    await act(a, { type: 'start', sessionId: 's1', timeZone: 'UTC' }, T0)
+    const timer = stored(storage).timer
+    await Promise.all([
+      act(a, { type: 'updateSettings', patch: { soundEnabled: true } }, T0 + 1000),
+      act(b, { type: 'updateSettings', patch: { tideSoundEnabled: true } }, T0 + 1000),
+    ])
+    await act(a, { type: 'resetDurations' }, T0 + 2000)
+    const reopened = tab(storage, 'c', lock)
+    expect(reopened.snapshot.settings).toMatchObject({ soundEnabled: true, tideSoundEnabled: true })
+    expect(reopened.snapshot.timer).toEqual(timer)
+  })
+
   it('keeps a concurrent field patch while another tab ends', async () => {
     const storage = new MemoryStorage()
     const lock = sharedLock()

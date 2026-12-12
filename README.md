@@ -42,6 +42,8 @@ Tap **开始专注** to start the displayed time. Tap the digits or the pencil t
 
 Tap **潮汐呼吸** to follow six breaths in one minute. The tide rises for four seconds and falls for six. When a focus session ends on screen and saves successfully, the companion offers the same guide. Choose **好呀** to begin, **先不用** to dismiss, or start the next focus immediately. Only starting a guide creates a rest session. Pause, continue or end it at any time.
 
+Tap **海浪声** at the top left during a guide to hear the rising and receding waves. You can also use **设置 → 声音 → 潮汐呼吸海浪声**. The app remembers this choice independently of the end chime. Both start off. [The surf is synthesized locally](docs/verification/tide-sound.md) without downloaded audio or microphone access.
+
 Open **记录 → 全部记录** to revisit a focus session or a rest. The illustrated keepsake opens the original entry. The timeline groups memories and thoughts by date, and the compact statistics count saved focus sessions only. In **生活场景**, choose an activity picture to see the sessions behind it. For example, the paper boat leads back to times the companion folded paper. The room’s furniture is initial scenery.
 
 A mobile-first Pomodoro-style focus timer built with React 18, TypeScript,

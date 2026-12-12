@@ -25,6 +25,7 @@
     },
     "longBreakEvery": 4,
     "soundEnabledDefault": false,
+    "tideSoundEnabledDefault": false,
     "completionSoundWindowSeconds": 60,
     "restSuggestionStaleMinutes": 60,
     "stepMaxLength": 80

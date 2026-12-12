@@ -2,6 +2,26 @@ import { describe, expect, it } from 'vitest'
 import { spec } from '../data/spec'
 import { applySettingsPatch, defaultSettings, sameSettings, sanitizeSettings } from './settings'
 
+describe('tide sound preference', () => {
+  it('starts silent even with chimes enabled and repairs only a malformed wave preference', () => {
+    const settings = { ...defaultSettings(spec), soundEnabled: true }
+    expect(settings.tideSoundEnabled).toBe(false)
+    expect(sanitizeSettings({ ...settings, tideSoundEnabled: 'true' }, spec)).toEqual({
+      settings, issues: ['settings.tideSoundEnabled'],
+    })
+  })
+
+  it('changes independently of the completion chime and preserves other settings', () => {
+    const current = defaultSettings(spec)
+    const waves = applySettingsPatch(current, { tideSoundEnabled: true }, spec)
+    expect(waves).toEqual({ ...current, tideSoundEnabled: true })
+    expect(sameSettings(current, waves)).toBe(false)
+    const both = applySettingsPatch(waves, { soundEnabled: true }, spec)
+    expect(both).toEqual({ ...waves, soundEnabled: true })
+    expect(applySettingsPatch(both, { tideSoundEnabled: false }, spec)).toEqual({ ...current, soundEnabled: true })
+  })
+})
+
 describe('motion preference', () => {
   it('loads the configured default for older settings without a repair warning', () => {
     const { motionEnabled: _, encouragementEnabled: __, ...old } = defaultSettings(spec)
@@ -21,7 +41,7 @@ describe('motion preference', () => {
   it('merges the preference as one field and preserves newer duration and sound edits', () => {
     const changedDuration = applySettingsPatch(defaultSettings(spec), { durationsMinutes: { focus: 15 }, soundEnabled: false }, spec)
     const quiet = applySettingsPatch(changedDuration, { motionEnabled: false }, spec)
-    expect(quiet).toEqual({ durationsMinutes: { focus: 15, shortBreak: 5, longBreak: 15 }, soundEnabled: false, motionEnabled: false, encouragementEnabled: true, sceneVarietyEnabled: true })
+    expect(quiet).toEqual({ durationsMinutes: { focus: 15, shortBreak: 5, longBreak: 15 }, soundEnabled: false, tideSoundEnabled: false, motionEnabled: false, encouragementEnabled: true, sceneVarietyEnabled: true })
     expect(sameSettings(changedDuration, quiet)).toBe(false)
     expect(applySettingsPatch(quiet, { durationsMinutes: { longBreak: 20 } }, spec).motionEnabled).toBe(false)
   })

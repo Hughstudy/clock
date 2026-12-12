@@ -21,6 +21,7 @@ export interface Spec {
     stepMaxLength: number
     longBreakEvery: number
     soundEnabledDefault: boolean
+    tideSoundEnabledDefault: boolean
     completionSoundWindowMs: number
     /** A break suggested by a deadline more than this long ago is not offered on a fresh open. */
     restSuggestionStaleMs: number
@@ -137,6 +138,7 @@ export function parseSpec(raw: unknown): Spec {
       stepMaxLength: int(timer.stepMaxLength, 'timer.stepMaxLength', 1, 500),
       longBreakEvery: int(timer.longBreakEvery, 'timer.longBreakEvery', 1),
       soundEnabledDefault: bool(timer.soundEnabledDefault, 'timer.soundEnabledDefault'),
+      tideSoundEnabledDefault: bool(timer.tideSoundEnabledDefault, 'timer.tideSoundEnabledDefault'),
       completionSoundWindowMs:
         int(timer.completionSoundWindowSeconds, 'timer.completionSoundWindowSeconds', 0) * 1000,
       restSuggestionStaleMs: int(timer.restSuggestionStaleMinutes, 'timer.restSuggestionStaleMinutes', 1, 1440) * 60_000,

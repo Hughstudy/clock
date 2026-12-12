@@ -11,6 +11,8 @@ export type DateKey = string
 export interface Settings {
   durationsMinutes: Record<Phase, number>
   soundEnabled: boolean
+  /** Waves during tide breathing are independent of the completion chime. */
+  tideSoundEnabled: boolean
   /** The system's reduced-motion preference always takes priority. */
   motionEnabled: boolean
   /** Encouragement after start/pause/end and similar events. Explicit requests stay available. */
