@@ -90,6 +90,11 @@ export function useSceneFit(scene: RefObject<HTMLElement>, framed: boolean): voi
         }) : 0
         timeDrop = drop
         root.style.setProperty('--time-drop', `${drop}px`)
+        // The tide borrows the reserved speech space. Never move the clock or the art to fit it.
+        const start = blockBottom + drop
+        const room = Math.max(0, sceneHeight - ART_HEAD * drawnWidth - start - 4)
+        root.style.setProperty('--tide-top', `${start + Math.max(0, (room - 168) / 2)}px`)
+        root.style.setProperty('--tide-room', `${room}px`)
       }
     }
     function schedule() { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure) }

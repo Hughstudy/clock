@@ -4,6 +4,7 @@ import { Notices } from './components/Notices'
 import { TabBar, type Screen } from './components/TabBar'
 import { TimerEndedBanner, timerEndedText } from './components/TimerEndedBanner'
 import { cancelSceneJournal } from './components/scene-journal/navigation'
+import { tideCopy } from './data/tide'
 import { focusCopy } from './data/focus-copy'
 import { useFeedback } from './hooks/useFeedback'
 import { useMotionPreference } from './hooks/companion/useMotionPreference'
@@ -76,7 +77,7 @@ export function App() {
   const focusId = app.snapshot.timer.session?.id ?? app.result?.sessionId
   const linkedThoughts = useMemo(() => statsView.thoughtDays.flatMap(day => day.entries.flatMap(entry =>
     entry.kind === 'thought' && entry.thought.sessionId === focusId ? [entry.thought] : [])), [statsView.thoughtDays, focusId])
-  const companion = useFeedback(app, { active: screen === 'home', automaticVisible: !focusTaskOpen && !thoughts.open, completedProgress: timerView.completedProgress })
+  const companion = useFeedback(app, { active: screen === 'home', automaticVisible: !timerView.tide && !focusTaskOpen && !thoughts.open, completedProgress: timerView.completedProgress })
   const motion = useMotionPreference(app.snapshot.settings.motionEnabled)
   const pwa = usePwaUpdate()
   useStatusExpiry(pwa.offlineReady && !pwa.updateReady ? 'offline-ready' : null, pwa.dismiss)
@@ -84,7 +85,19 @@ export function App() {
   const [announcement, setAnnouncement] = useState<{ id: string; text: string; priority: 'polite' | 'assertive' } | null>(null)
   const announcementSequence = useRef(0)
   const announce = useCallback((text: string) => setAnnouncement({ id: `local-${++announcementSequence.current}`, text, priority: 'polite' }), [])
-  const sourceAnnouncement = screen === 'stats' ? recordAnnouncement : screen === 'home' ? companion.feedback.announcement : null
+  // The main live region speaks the visible invitation or a change of breath, never the ticking seconds.
+  const feedback = companion.feedback
+  const onFocus = companion.visible && !focusTaskOpen && !thoughts.open && app.saveState === 'saved' &&
+    !app.notice && !app.saveError && thoughts.status?.kind !== 'error' && !companion.view.hasError
+  const inviting = onFocus && !pwa.updateReady && app.result?.phase === 'focus' && app.result.saved &&
+    companion.cue?.kind === 'settle' && companion.cue.sessionId === app.result.sessionId
+  const phase = onFocus && running && timerView.tide?.phase
+  const homeAnnouncement = inviting && feedback.announcement
+    ? { ...feedback.announcement, text: `${feedback.frame.status.text} ${tideCopy.ask}` }
+    : phase === 'finished' ? null : phase
+      ? { id: `tide-${timerView.sessionId}-${phase}`, text: tideCopy[phase], priority: 'polite' as const }
+      : feedback.announcement
+  const sourceAnnouncement = screen === 'stats' ? recordAnnouncement : screen === 'home' ? homeAnnouncement : null
   const sourceAnnouncementId = sourceAnnouncement?.id
   useEffect(() => { setAnnouncement(sourceAnnouncement) }, [screen, sourceAnnouncementId])
   useEffect(() => { if (favorites.status) announce(favorites.status) }, [favorites.status, announce])
@@ -128,7 +141,7 @@ export function App() {
 
   useDocumentTitle(
     timerView.status !== 'ready'
-      ? `${formatClock(timerView.remainingMs)} · ${PHASE_LABELS[timerView.phase]} — Whale Focus`
+      ? `${formatClock(timerView.remainingMs)} · ${timerView.tide ? tideCopy.title : PHASE_LABELS[timerView.phase]} — Whale Focus`
       : ended && (screen === 'home' || unseenEnding)
         ? `${ended.phase === 'focus' ? focusCopy.focusEndedTitle : focusCopy.restEndedTitle} — Whale Focus`
         : screen === 'settings' ? '设置 — Whale Focus' : screen === 'stats' ? '记录 — Whale Focus' : 'Whale Focus',

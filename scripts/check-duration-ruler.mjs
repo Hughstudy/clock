@@ -85,6 +85,14 @@ export async function checkDurationRuler(browser, url, check) {
     await picker.waitFor({ state: 'hidden' })
     check('Escape restores the original 25-minute preparation', await digits.innerText() === '25:00' && !await session())
 
+    await trigger.tap()
+    await ruler.press('ArrowRight')
+    const start = await primary.boundingBox()
+    await page.touchscreen.tap(start.x + start.width / 2, start.y + start.height / 2)
+    await picker.waitFor({ state: 'hidden' })
+    check('A backdrop tap cancels the preview without pressing the button beneath it',
+      await digits.innerText() === '25:00' && !await session() && await trigger.evaluate(el => el === document.activeElement))
+
     await trigger.focus()
     await page.keyboard.press('Enter')
     await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'slider')

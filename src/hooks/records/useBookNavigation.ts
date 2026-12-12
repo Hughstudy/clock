@@ -159,6 +159,28 @@ export function useBookNavigation(props: Pick<RecordsBookInput, 'view' | 'favori
       options.ribbon
     )
   }
+  function applyMonth(month: string | null) {
+    // The picker closes onto its own list. It must never become a Back destination.
+    if (detail?.kind === 'month') place.trail.pop()
+    const filtered: Location = {
+      ...where, month, listPage: 1, story: '',
+      detail: chapter === 'story' ? { kind: 'contents' } : query ? { kind: 'results' } : null,
+    }
+    if (chapter === 'story') {
+      // Retire earlier pages of this contents list and keep its parent leaf in range.
+      while (place.trail.at(-1)?.location.detail?.kind === 'contents') place.trail.pop()
+      const parent = place.trail.at(-1)
+      const leaf = { ...filtered, detail: null }
+      place.chapters.story = leaf
+      if (parent?.location.chapter === 'story' && !parent.location.detail) {
+        parent.location = leaf
+        parent.top = 0
+      }
+    }
+    lastTap.current = null
+    landing.current = { top: 0, key: '[data-jl-month]', focus: true }
+    animate('back', () => setWhere(filtered))
+  }
   function back() {
     if (detail?.kind === 'editor' && thoughts.open) thoughts.setOpen(false)
     const previous = place.trail.pop()
@@ -319,6 +341,7 @@ export function useBookNavigation(props: Pick<RecordsBookInput, 'view' | 'favori
     offsetKey,
     backRef,
     navigate,
+    applyMonth,
     back,
     animate,
     turn,

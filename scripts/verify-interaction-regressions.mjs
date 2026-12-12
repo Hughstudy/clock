@@ -79,6 +79,9 @@ async function open(width = 375, scale = 1) {
 try {
   const { context, page } = await open()
   await tap(page, '设置')
+  check('Settings exposes only the focus duration with a fixed one-minute guide',
+    await page.locator('#duration-focus').isVisible() && !await page.locator('#duration-shortBreak, #duration-longBreak').count() &&
+    (await page.locator('.settings').innerText()).includes('潮汐呼吸每次 1 分钟。'))
   await page.getByRole('switch', { name: '伙伴动画', exact: true }).click()
   await page.waitForFunction(k => JSON.parse(localStorage.getItem(k))?.settings.motionEnabled === false, key)
   await holdWrites(page)
@@ -93,18 +96,32 @@ try {
   await releaseWrites(page, true)
   await page.waitForFunction(k => JSON.parse(localStorage.getItem(k)).settings.durationsMinutes.focus === 29, key)
   check('A fourth increment while saves settle persists 29', await page.locator('#duration-focus').inputValue() === '29')
-  // A reset and a later choice must also retain their submission order.
-  await page.evaluate(() => { window.holdWrites = true })
+  // Simulate a client that still writes the legacy defaults. Reset must cover both hidden fields too.
+  await page.evaluate(k => {
+    window.holdWrites = true
+    const state = JSON.parse(localStorage.getItem(k))
+    Object.assign(state.settings.durationsMinutes, { shortBreak: 8, longBreak: 23 })
+    state.revision++
+    localStorage.setItem(k, JSON.stringify(state))
+  }, key)
+  const scenes = page.getByRole('switch', { name: '伙伴小场景', exact: true })
+  const nextScenes = !await scenes.isChecked()
   await tap(page, '恢复默认时长')
   await tap(page, '增加专注分钟数')
-  await page.locator('.settings-row').filter({has:page.locator('#duration-shortBreak')}).getByRole('button',{name:/增加/}).click()
+  await scenes.click()
   await releaseWrites(page)
   await page.waitForFunction(k => JSON.parse(localStorage.getItem(k)).settings.durationsMinutes.focus === 25, key)
   await page.waitForFunction(() => window.releaseWrites.length === 1)
   await frames(page)
-  check('Reset acknowledgement preserves later choices in both fields', await page.locator('#duration-focus').inputValue() === '26' && await page.locator('#duration-shortBreak').inputValue() === '6')
+  const reset = (await snapshot(page)).settings.durationsMinutes
+  check('Reset applies to all three persisted durations', reset.focus === 25 && reset.shortBreak === 5 && reset.longBreak === 15)
+  check('Reset acknowledgement preserves the next focus duration and pending scene preference',
+    await page.locator('#duration-focus').inputValue() === '26' && await scenes.isChecked() === nextScenes)
   await releaseWrites(page, true)
-  await page.waitForFunction(k => JSON.parse(localStorage.getItem(k)).settings.durationsMinutes.shortBreak === 6, key)
+  await page.waitForFunction(({ key, nextScenes }) => {
+    const settings = JSON.parse(localStorage.getItem(key)).settings
+    return settings.durationsMinutes.focus === 26 && settings.sceneVarietyEnabled === nextScenes
+  }, { key, nextScenes })
   await imeEscape(page, page.locator('#duration-focus'))
   check('IME Escape does not dismiss Settings', await page.locator('.settings').isVisible())
   await page.keyboard.press('Escape')
@@ -121,6 +138,39 @@ try {
   await page.keyboard.press('Enter')
   check('Continuing an unsavable draft preserves its exact text and input focus',
     await focused(editor(page)) && await editor(page).inputValue() === '   ')
+  await editor(page).fill('写了又删')
+  await editor(page).fill('')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(k => {
+    const draft = JSON.parse(localStorage.getItem(k)).thoughtDraft
+    return draft?.createdAt != null && draft.text === ''
+  }, key)
+  await tap(page, '继续草稿')
+  await tap(page, '另写一条')
+  check('An erased new draft requires an explicit choice and cannot create a marker',
+    await button(page, '保存当前想法后继续').isDisabled() && await focused(button(page, '继续当前草稿')))
+  await tap(page, '放弃草稿并切换')
+  await editor(page).waitFor()
+  await page.keyboard.press('Escape')
+  const cleared = await snapshot(page)
+  check('Discarding an erased draft retires exactly that draft without saving a thought',
+    !cleared.thoughtDraft && !cleared.thoughts.length && !await button(page, '继续草稿').count())
+
+  await page.getByRole('tab', { name: '手记', exact: true }).click()
+  await page.locator('[data-jl-contents]').click()
+  await tap(page, '选择月份')
+  await tap(page, '10月')
+  const contents = page.locator('[data-jl-detail="contents"]')
+  check('Selecting a month closes its picker and shows the filtered contents',
+    (await contents.innerText()).includes('2026年10月') && !await page.locator('[data-jl-detail="month"]').count())
+  await page.locator('[data-jl-back]').click()
+  check('Returning from filtered contents goes directly to the same month in the journal',
+    await page.locator('[data-jl-contents]').isVisible() && await page.getByText('这个月还没有记录。', { exact: true }).isVisible())
+  await page.locator('[data-jl-contents]').click()
+  await tap(page, '查看全部日期')
+  await page.locator('[data-jl-back]').click()
+  check('Clearing the month does not add another contents page to the return path',
+    await page.locator('[data-jl-contents]').isVisible() && !await page.getByText('这个月还没有记录。', { exact: true }).count())
   await context.close()
 
   for (const width of [320, 375, 430]) for (const scale of [1, 2]) {
@@ -170,6 +220,19 @@ try {
     await search.fill('原来'); await page.locator('[data-jl-search]').click()
     await page.locator(`[data-jl-note="${original}"]`).waitFor()
     check(label + ': ordinary search still finds the saved note', await page.locator('[data-jl-note]').count() === 1)
+    await search.fill('未提交的新词')
+    check(label + ': results show the applied term independently from text being typed',
+      (await page.locator('.jl-page-head').innerText()).includes('原来') && await page.locator('[data-jl-note]').count() === 1)
+    await tap(page, '选择月份')
+    await tap(page, '11月')
+    check(label + ': month filtering preserves the applied term and unsubmitted input',
+      (await page.locator('.jl-page-head').innerText()).includes('原来') && await search.inputValue() === '未提交的新词')
+    await search.fill('   ')
+    await page.locator('[data-jl-search]').click()
+    check(label + ': whitespace returns to browsing within the selected month',
+      !await button(page, '清除搜索').count() && await search.inputValue() === '' &&
+      (await page.locator('.jl-page-head').innerText()).includes('2026年11月') &&
+      await page.getByRole('heading', { name: '随手便笺' }).isVisible())
     assert.deepEqual((await snapshot(page)).timer.session, paused, label + ': writing and navigation preserve the paused timer')
     await context.close()
   }

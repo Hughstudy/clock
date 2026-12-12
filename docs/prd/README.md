@@ -6,7 +6,7 @@
 
 **场景手帐（2026-11-25）。** [从专注场景翻开手帐](02-features.md#scene-journal)说明十一项活动的摆位、进入记录和合书返回；[T-REC44](07-acceptance.md#t-rec44)覆盖即时操作与减少动态。
 
-**计时交互更新（2026-12-02）。** 专注结束后直接显示下一段时长与铅笔，蓝色“开始专注”一步启动，原段实际计时与保存状态保留；不再有额外“准备专注”按钮。[中途改剩余时间](02-features.md#adjust-remaining)已于11月23日采纳。休息使用独立拖尺与可选“计时休息”，没有自动开始；组合“结束并开始”和编辑器内启动仍未批准。见[采纳记录](22-timer-interaction-research.md#adopted-timer-decisions)及[现行操作全图](23-timer-current-flows.md)。
+**计时交互更新（2026-12-12）。** 准备及专注结束后均可直接“开始专注”或点[潮汐呼吸](02-features.md#rule-rest)开始1分钟引导。前台专注结束并保存后，伙伴邀请调息，是否开始由用户决定。专注仍可用铅笔调时，准备尺点外侧可取消。见[采纳记录](22-timer-interaction-research.md#adopted-timer-decisions)、[现行操作全图](23-timer-current-flows.md)与[引导验收](07-acceptance.md#t-core25)。组合“结束并开始”和编辑器内启动仍未批准。
 
 **当前文案更新（2026-11-23）：** [239句现行库](09-encouragement.md)与运行资源同步；[改稿笔记](../learning/companion-language/07-catalog-rewrite.md)记录学习如何用于删改。当前语言规则见08与21。
 
@@ -68,8 +68,8 @@
 | [19-character-in-app.md](19-character-in-app.md) | 实际交互与表达通道、性格取舍、四张简单场景卡与能力边界 | 2026-11-21当前人物讨论入口；前三张优先试稿，物件点击后置，均未实施 |
 | [20-character-framework.md](20-character-framework.md) | 动机、选择、相处方式、情绪、场景写法、制作原则与再次复盘 | 创作工作稿；供评稿与筛选，不是新增运行时人格系统 |
 | [21-language-scenes.md](21-language-scenes.md) | 44种使用情境的语言目的、候选说法、呈现／变化／退出、三段使用路径和接入顺序 | 语言设计入口；已接入语言规则与未来触碰、物件、故事分开标明 |
-| [22-timer-interaction-research.md](22-timer-interaction-research.md) | 专注、休息与时间选择的研究及采纳记录；竞品、代码历史、方案比较和反例 | 保留11月22日研究；中途改时、下一段直达已采纳，组合命令与编辑器内启动未批准 |
-| [23-timer-current-flows.md](23-timer-current-flows.md) | 当前专注、休息与时长操作；按目标列状态、路径、点击数及异常分支 | 随当前控件维护；12月2日同步结束后直接开始，路径说明不代替实测验收 |
+| [22-timer-interaction-research.md](22-timer-interaction-research.md) | 专注、休息与时间选择的研究及采纳记录；竞品、代码历史、方案比较和反例 | 保留11月22日研究；中途改时、下一段直达与潮汐呼吸已采纳，组合命令与编辑器内启动未批准 |
+| [23-timer-current-flows.md](23-timer-current-flows.md) | 当前专注、休息与时长操作；按目标列状态、路径、点击数及异常分支 | 随当前控件维护；12月12日同步一分钟潮汐呼吸及结束邀请，路径说明不代替实测验收 |
 | [24-copy-review.md](24-copy-review.md) | 199项运行资源逐句审阅，原文、取舍、改后文本与理由 | 2026-11-22编辑记录；历史删除项不作为运行候选，现行文本以09为准 |
 | [25-language-variety.md](25-language-variety.md) | 学习结果怎样回到语言PRD、当前实现与待验证事项 | 研究全文已迁出；重审后采用239句，条件过滤与旧收藏边界见09及验证报告 |
 

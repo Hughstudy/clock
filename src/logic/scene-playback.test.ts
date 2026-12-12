@@ -1,8 +1,30 @@
 import { describe, expect, it } from 'vitest'
 import { advanceScenePlayback, emptyScenePlayback, scenePlaybackNeedsFrame, type ScenePlaybackInput } from './scene-playback'
+import { sampleScenePose } from './scene-pose'
 
 const input = (patch: Partial<ScenePlaybackInput> = {}): ScenePlaybackInput => ({ key: 'session-a', progress: 0, mode: 'run', action: null, ...patch })
 describe('scene presentation playback', () => {
+  it.each(['hat', 'chapter', 'reread'] as const)('interpolates the %s page between 250 ms readings, then rests', variant => {
+    const start = variant === 'hat' ? .35 : .25
+    const duration = variant === 'hat' ? 60_000 : 1_500_000
+    const reading = { variant, stage: 'turn', bookmark: 'original' } as const
+    let cursor = advanceScenePlayback(emptyScenePlayback(), input({ progress: start }), 0)
+    let last = 111, moving = 0
+    for (let frame = 0; frame < 300; frame++) {
+      const target = start + (1 + Math.floor(frame / 15)) * 250 / duration
+      const host = input({ pageTurn: variant, progress: target })
+      cursor = advanceScenePlayback(cursor, host, 1000 / 60)
+      expect(cursor.progress).toBeLessThanOrEqual(target)
+      const x = sampleScenePose({ id: 'F3', reading, progress: cursor.progress }).book.corner.x
+      if (x > last) moving++
+      expect(Math.abs(x - last)).toBeLessThan(1)
+      last = x
+    }
+    expect(moving).toBeGreaterThan(180)
+    expect(last).toBeCloseTo(189)
+    const steady = input({ progress: start + 5500 / duration, pageTurn: variant })
+    expect(scenePlaybackNeedsFrame(advanceScenePlayback(cursor, steady, 0), steady)).toBe(variant === 'hat')
+  })
   it('smooths precise host progress without inventing elapsed time or overshooting', () => {
     let cursor = advanceScenePlayback(emptyScenePlayback(), input(), 0)
     for (let index = 0; index < 100; index++) {

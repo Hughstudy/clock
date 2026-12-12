@@ -26,6 +26,17 @@ async function endFocus(page) {
   await button(page, '确认结束').click()
   await button(page, '开始专注').waitFor()
 }
+async function declineBreathing(page) {
+  await page.getByRole('group', { name: '要一起调息一分钟吗？', exact: true }).waitFor()
+  await button(page, '好呀').waitFor()
+  await button(page, '先不用').click()
+  await button(page, '先不用').waitFor({ state: 'hidden' })
+}
+async function startBreathing(page) {
+  await button(page, '潮汐呼吸').click()
+  await button(page, '暂停引导').waitFor()
+  await page.locator('.tide-guide').filter({ hasText: /吸气|呼气/ }).waitFor()
+}
 
 // Give the existing ID adapter a reproducible prefix so opening the reader and,
 // when needed, choosing its category reaches the longest real requested text.
@@ -120,12 +131,13 @@ try {
     await button(page, '暂停专注').waitFor()
     await page.clock.fastForward(31_000)
     await endFocus(page)
+    await declineBreathing(page)
     await speech(page).waitFor({ state: 'attached' })
-    check(`${width}: a saved ending can speak from END`, belongs('END', await speech(page).innerText()))
-    await button(page, '计时休息').click()
-    await button(page, '暂停休息').waitFor()
-    check(`${width}: immediate rest does not stack a second automatic phrase`, await speech(page).count() === 0)
-    await button(page, '结束休息').click()
+    check(`${width}: declining the breathing invitation leaves the saved END phrase and no active timer`,
+      belongs('END', await speech(page).innerText()) && !(await snapshot(page)).timer.session)
+    await startBreathing(page)
+    check(`${width}: immediate breathing does not stack a second automatic phrase`, await speech(page).count() === 0)
+    await button(page, '结束引导').click()
     await button(page, '开始专注').waitFor()
     await page.reload()
     await button(page, '开始专注').waitFor()
@@ -135,13 +147,13 @@ try {
     await page.clock.fastForward(1000)
     check(`${width}: entry greeting survives initial recovery without rotating`, await speech(page).innerText() === greeting)
     await page.clock.fastForward(30_000)
-    await button(page, '选择休息').click()
-    await button(page, '开始休息').click()
-    await speech(page).waitFor({ state: 'attached' })
-    check(`${width}: rest speaks from BRK after the shared cooldown`, belongs('BRK', await speech(page).innerText()))
+    await startBreathing(page)
+    check(`${width}: the breathing guide replaces BRK even after the shared cooldown`,
+      await speech(page).count() === 0 && (await snapshot(page)).timer.session.durationMs === 60_000)
     await page.screenshot({ path: path.join(output, `rest-${width}.png`), fullPage: true })
-    await button(page, '暂停休息').click()
-    check(`${width}: pausing rest keeps factual feedback only`, await speech(page).count() === 0)
+    await button(page, '暂停引导').click()
+    await button(page, '继续引导').waitFor()
+    check(`${width}: pausing the guide keeps factual feedback only`, await speech(page).count() === 0)
     await context.close()
   }
   {
@@ -173,6 +185,7 @@ try {
         await speech(page).innerText() === text && (await snapshot(page)).timer.session.id === started.timer.session.id)
       if (index === 1) await page.screenshot({ path: path.join(output, 'rapid-second-start-375.png') })
       await endFocus(page)
+      await declineBreathing(page)
       const ended = await snapshot(page)
       check(`Rapid end ${index + 1} records once without adding another automatic line`,
         !ended.timer.session && ended.records.filter(record => record.sessionId === started.timer.session.id).length === 1 && await speech(page).count() === 0)
@@ -181,9 +194,8 @@ try {
     await page.clock.fastForward(31_000)
     check('Waiting past the cooldown does not replay a suppressed ending line', await speech(page).count() === 0 && !(await snapshot(page)).timer.session)
 
-    await button(page, '计时休息').click()
-    await button(page, '暂停休息').waitFor()
-    await button(page, '结束休息').click()
+    await startBreathing(page)
+    await button(page, '结束引导').click()
     await button(page, '开始专注').waitFor()
     await page.reload()
     await speech(page).waitFor({ state: 'attached' })

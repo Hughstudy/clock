@@ -4,7 +4,7 @@
 
 **Real focus (owner, 2026-12-06):** during a running focus session the iPhone app can gently shield apps the user chose ([RULE-SHIELD](../prd/02-features.md#rule-shield)). It never fully blocks: every shield offers a way through. See §5.
 
-**Status:** Phase 0 scaffolding is in the repository. The Xcode build, simulator run and spike checks are pending until Xcode 27 is installed on the development Mac. No Phase 1 behavior and no part of the shield is implemented yet.
+**Status on 2026-12-12.** Phase 0 scaffolding and asset sync pass. Xcode 27.2 is installed. Its license is awaiting review by the developer, which blocks the native build and simulator checks. The [review](../verification/tidal-breathing.md#iphone-release-readiness) distinguishes browser tests from device evidence. Phase 1 and the shield remain open.
 
 Product meaning stays in the [PRD](../prd/README.md); sequencing lives in [PLAN.md](../../PLAN.md). This plan does not approve the open choices listed in §7.
 
@@ -116,7 +116,8 @@ T-CORE22–24 in [the acceptance spec](../prd/07-acceptance.md#t-core22), on a r
 - [x] Capacitor 9.1 packages and a plain `capacitor.config.json`. With TypeScript 7 the CLI could only load a `.ts` config through Node's type stripping, and JSON avoids that dependency.
 - [x] `native` Vite mode and `build:native`, `ios:sync`, `ios:open` scripts.
 - [x] `ios/` project generated with SPM and configured per §3.
-- [ ] Install Xcode 27 and its iOS platform; build and launch in the simulator.
+- [x] Xcode 27.2 and the iPhoneOS SDK are on disk.
+- [ ] Developer reviews the Xcode license, completes setup and selects the full Xcode toolchain. Verify the simulator runtime, build and launch.
 - [ ] Spike checks in the simulator:
   - offline launch
   - `navigator.locks`, `crypto.randomUUID` and `isSecureContext`

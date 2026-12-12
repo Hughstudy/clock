@@ -131,12 +131,12 @@
 
 | 操作分支 | 用户意图 | 命令/是否落库 | 主要对象 | 特有约束 |
 | --- | --- | --- | --- | --- |
-| ACT-A01/select_mode | 选择休息或返回专注准备 | none | 无业务写入 | 仅改变准备上下文，不建立会话；准备入口不拆短／长类型，活动段不允许靠切模式覆盖 |
+| ACT-A01/select_mode（退役） | 旧版准备模式切换 | none | 无业务写入 | 保留编号，当前直接开始引导见ACT-A11，活动段不能靠切模式覆盖 |
 | ACT-A02/open | 打开自定义时长 | none | 无业务写入 | 取消回上次有效准备值，非法输入不写偏好或会话 |
-| ACT-A02/cancel | 取消自定义时长 | none | 无业务写入 | 取消回上次有效准备值，非法输入不写偏好或会话 |
+| ACT-A02/cancel | 取消自定义时长，含点专注准备尺外侧 | none | 无业务写入 | 取消回上次有效准备值，非法输入不写偏好或会话 |
 | ACT-A03/preset（退役） | 旧快捷时长选择编号 | none | 无业务写入 | 当前不呈现快捷按钮行；保留编号防复用，刻度尺与输入用现有自定义动作，不能暗中开始 |
 | ACT-A03/valid_custom | 确认合法自定义准备值 | none | 无业务写入 | 选择与开始分开；合法准备值仅本次，非法输入保留待修，不记last_focus_min |
-| ACT-A03/adjust_remaining | 应用活动段剩余分钟数 | adjustRemaining | sessions | 核对世代、会话、计时修订和截止点，只改当前安排并保留已投入时间。运行中重设截止点，暂停中重设余量。偏好、参与和关联想法均不写入 |
+| ACT-A03/adjust_remaining | 应用专注或旧非引导休息的剩余分钟数 | adjustRemaining | sessions | 核对世代、会话、计时修订和截止点，只改当前安排并保留已投入时间。运行中重设截止点，暂停中重设余量。偏好、参与和关联想法均不写入 |
 | ACT-A03/invalid_custom | 非法/超限时长输入 | none | 无业务写入 | 选择与开始分开；合法准备值仅本次，非法输入保留待修，不记last_focus_min |
 | ACT-A04/input | 填写或修改小步骤 | none | 无业务写入 | 仅准备输入；按80码点核验。不会从小步骤创建任务表或驱动故事 |
 | ACT-A04/skip | 跳过/清空未开始的小步骤 | none | 无业务写入 | 仅准备输入；按80码点核验。不会从小步骤创建任务表或驱动故事 |
@@ -144,14 +144,14 @@
 | ACT-A06/pause | 暂停当前专注 | session.pause | session_stories, sessions, world_state | 专注/休息模式守卫；首次受理先核对到期。休息不绑定专注故事、不贡献专注参与/时长；原会话重试不换身份 |
 | ACT-A07/resume | 继续原专注 | session.resume | session_stories, sessions | 专注/休息模式守卫；首次受理先核对到期。休息不绑定专注故事、不贡献专注参与/时长；原会话重试不换身份 |
 | ACT-A09/confirm | 确认结束当前专注 | session.end | session_stories, sessions, story_items, story_rotation, world_state | 专注/休息模式守卫；首次受理先核对到期。休息不绑定专注故事、不贡献专注参与/时长；原会话重试不换身份 |
-| ACT-A11/start_rest | 明确开始或接受建议休息 | session.start | app_preferences, session_stories, sessions, story_items, story_rotation, world_state | 专注/休息模式守卫；首次受理先核对到期。休息不绑定专注故事、不贡献专注参与/时长；原会话重试不换身份 |
-| ACT-A12/pause_rest | 暂停休息 | session.pause | session_stories, sessions, world_state | 专注/休息模式守卫；首次受理先核对到期。休息不绑定专注故事、不贡献专注参与/时长；原会话重试不换身份 |
-| ACT-A12/resume_rest | 继续休息 | session.resume | session_stories, sessions | 专注/休息模式守卫；首次受理先核对到期。休息不绑定专注故事、不贡献专注参与/时长；原会话重试不换身份 |
-| ACT-A14/end_rest | 结束当前休息回准备 | session.end | sessions | 先核对到期，按原会话ID结算一次，确认保存后可回看休息与当时活动。仅略过尚未开始的休息建议时没有休息记录 |
+| ACT-A11/start_rest | 点“潮汐呼吸”或“好呀”开始60秒 `shortBreak`，点“先不用”无写入 | session.start | app_preferences, session_stories, sessions, story_items, story_rotation, world_state | 专注/休息模式守卫；首次受理先核对到期。休息不绑定专注故事、不贡献专注参与/时长；原会话重试不换身份 |
+| ACT-A12/pause_rest | 暂停引导或旧非引导休息 | session.pause | session_stories, sessions, world_state | 专注/休息模式守卫；首次受理先核对到期。休息不绑定专注故事、不贡献专注参与/时长；原会话重试不换身份 |
+| ACT-A12/resume_rest | 继续引导或旧非引导休息 | session.resume | session_stories, sessions | 专注/休息模式守卫；首次受理先核对到期。休息不绑定专注故事、不贡献专注参与/时长；原会话重试不换身份 |
+| ACT-A14/end_rest | 结束引导或旧非引导休息回准备 | session.end | sessions | 先核对到期，按原会话ID结算一次，确认保存后可回看休息与当时活动。仅略过尚未开始的休息建议时没有休息记录 |
 | ACT-A08/open | 打开结束确认 | none | 无业务写入 | 打开/取消不结束会话；运行计时在确认期间仍经过，提交前核对原ID/版本/截止点 |
 | ACT-A08/cancel | 取消结束确认 | none | 无业务写入 | 打开/取消不结束会话；运行计时在确认期间仍经过，提交前核对原ID/版本/截止点 |
 | ACT-A10/prepare_next（退役） | 旧结果回准备入口 | none | 无业务写入 | 结束后直接显示下一段准备值，不再有此按钮；开始仍用ACT-A05，不新增或复用旧命令语义 |
-| ACT-A13/prepare_focus | 准备休息时返回专注准备 | none | 无业务写入 | 无活动休息才是纯准备切换；不能隐式终止活动休息 |
+| ACT-A13/prepare_focus（退役） | 旧版休息准备返回专注 | none | 无业务写入 | 保留编号，不隐式终止活动休息 |
 
 #### 输入、想法与伙伴
 
@@ -206,7 +206,7 @@
 | ACT-C04/collapse | 折叠/关闭阅读 | none | 无业务写入 | 故事读当时快照，想法读同ID合法版本；查看不写待看、不重新领奖；对象失效就近返回 |
 | ACT-C05/read | 重读欢迎/收藏/已有内容 | none | 无业务写入 | 欢迎笺来自包内；持有不等于主动收藏，缺素材不删除资格 |
 | ACT-C05/appearance | 选用已有外观（条件候选） | none | 无业务写入 | 当前无已选外观字段与正式应用规则，不暴露按钮；将来评审对象/恢复/字段后再启用 |
-| ACT-C06/input | 输入/加减默认时长 | none | 无业务写入 | 编辑缓冲不等于生效偏好；非法值不写，程序恢复不生成新意图 |
+| ACT-C06/input | 输入/加减专注默认时长 | none | 无业务写入 | 编辑缓冲不等于生效偏好；非法值不写，程序恢复不生成新意图 |
 | ACT-C06/cancel_invalid | 非法输入/恢复上次有效值 | none | 无业务写入 | 编辑缓冲不等于生效偏好；非法值不写，程序恢复不生成新意图 |
 | ACT-C06/commit | 提交合法默认时长 | preferences.patch | app_preferences | 只写实际变化字段，focus_default_min真正变化才清last_focus_min；活动目标不变；仅请求允许且真正变化的字段 |
 | ACT-C07/reset | 明确恢复默认时长 | preferences.reset_durations | app_preferences | 25/5/15与last_focus_min=NULL原子处理；即使净值相同也通知本来源准备态重核，不顺带改声音/展示 |

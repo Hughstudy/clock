@@ -18,12 +18,8 @@ export async function checkTimerNotices(browser, url, check) {
     const live = page.locator('.app > [aria-live]')
     const tab = name => page.locator('.tab-bar').getByRole('button', { name, exact: true })
     const startPausedRest = async () => {
-      if (await button('计时休息').isVisible()) await button('计时休息').click()
-      else {
-        await button('选择休息').click()
-        await button('开始休息').click()
-      }
-      await button('暂停休息').click()
+      await button('潮汐呼吸').click()
+      await button('暂停引导').click()
       await button('留个标记').waitFor()
     }
     const expire = async () => {
@@ -65,36 +61,42 @@ export async function checkTimerNotices(browser, url, check) {
     const page1 = await page.evaluate(() => [document.scrollingElement.scrollHeight, document.querySelector('.tab-bar').getBoundingClientRect().y])
     check('The banner does not move the page', page0.every((value, i) => Math.abs(value - page1[i]) <= 1))
     await button('查看结果', banner).click()
-    await button('计时休息').waitFor()
-    check('Viewing the result opens Focus', await page.locator('.app').getAttribute('data-screen') === 'home')
+    await button('潮汐呼吸').waitFor()
+    check('Viewing the result opens Focus with no rest duration picker',
+      await page.locator('.app').getAttribute('data-screen') === 'home' && await page.locator('.fp-result').isVisible() &&
+      !await page.locator('.fp-rest-duration').count())
     await tab('记录').click()
     check('An ending already seen on Focus is not announced again', !await banner.count())
     await page.clock.runFor(300)
     check('The title stops naming a seen ending away from Focus and names Records', await page.title() === '记录 — Whale Focus')
     await tab('专注').click()
 
-    await button('计时休息').click()
-    await button('暂停休息').waitFor()
+    await button('潮汐呼吸').click()
+    await button('暂停引导').waitFor()
+    check('The guide runs for exactly one minute', (await session()).durationMs === 60_000)
     await page.getByRole('button', { name: '设置', exact: true }).click()
     await expire()
     await banner.waitFor()
     check('A rest ending on Settings offers a return without starting anything', (await banner.innerText()).includes('休息计时结束了') && await button('回到专注', banner).isVisible() && !await session())
     await button('知道了', banner).click()
     check('Dismissing leaves the reader on the same screen', !await banner.count() && await page.locator('.app').getAttribute('data-screen') === 'settings')
-    check('Settings explains how a Focus choice carries over', (await page.locator('.settings').innerText()).includes('专注页调过的时长会沿用到下次'))
+    const settingsText = await page.locator('.settings').innerText()
+    check('Settings explains the fixed guide and how to return to the focus default',
+      settingsText.includes('更改从下一段开始生效。潮汐呼吸每次 1 分钟。') &&
+      settingsText.includes('改这里的专注时长或恢复默认后，专注页回到这里的时长。'))
     await button('回到专注').click()
     check('After a rest deadline, the clock names the next focus and the receipt gives the actual rest time',
       await page.locator('.fp-clock-phase').innerText() === '准备专注' &&
-      (await page.locator('.fp-status').innerText()).includes('本次休息 5 分钟') && !await session())
+      (await page.locator('.fp-status').innerText()).includes('本次休息 1 分钟') && !await session())
     await startPausedRest()
     await button('记下想法').click()
     const writing = page.locator('#thought-text')
     await writing.fill('读一页')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
-    await button('结束休息').waitFor()
+    await button('结束引导').waitFor()
     await page.clock.runFor(1000)
-    await button('结束休息').click()
+    await button('结束引导').click()
     check('A manual rest ending keeps the intention draft and focus start available',
       await button('开始专注').isEnabled() && await button('继续草稿').isVisible() &&
       (await page.locator('.fp-status').innerText()).includes('本次休息') && !await session())
@@ -132,7 +134,7 @@ export async function checkTimerNotices(browser, url, check) {
     if (!await button('留个标记').isVisible()) await button('专注工具').click()
     await button('留个标记').click()
     await button('撤销标记', note).waitFor()
-    await button('结束休息').click()
+    await button('结束引导').click()
     await button('开始专注').click()
     await button('暂停专注').waitFor()
     check('The independent rest thought keeps its original owner when focus starts', (await session()).step === null &&
@@ -198,7 +200,7 @@ export async function checkTimerNotices(browser, url, check) {
     await page.waitForTimeout(100)
     check('An undo in the status panel leaves focus inside the panel', await page.evaluate(() => !!document.activeElement.closest('.focus-panel')))
     await page.keyboard.press('Escape')
-    await button('结束休息').click()
+    await button('结束引导').click()
     await button('开始专注').waitFor()
     await page.close()
 
@@ -212,7 +214,8 @@ export async function checkTimerNotices(browser, url, check) {
     await records.locator('.records-status-button').getByText('计时状态').waitFor()
     await button('结束专注', peer).click()
     await button('确认结束', peer.getByRole('dialog')).click()
-    await button('计时休息', peer).waitFor()
+    await button('潮汐呼吸', peer).waitFor()
+    await peer.locator('.fp-result').waitFor()
     await records.locator('.records-status-button').getByText('计时状态').waitFor({ state: 'hidden' })
     check('A manual end in another tab raises no banner', !await recordsBanner.count())
     await button('开始专注', peer).click()
@@ -225,7 +228,8 @@ export async function checkTimerNotices(browser, url, check) {
     check('A deadline settled by either tab raises the banner', (await recordsBanner.innerText()).includes('这一段计时结束了'))
     check('The shared live region announces that ending', (await recordsLive.innerText()).includes('这一段计时结束了'))
     await button('查看结果', recordsBanner).click()
-    await button('计时休息', records).waitFor()
+    await button('潮汐呼吸', records).waitFor()
+    await records.locator('.fp-result').waitFor()
     await peer.close()
 
     await button('开始专注', records).click()

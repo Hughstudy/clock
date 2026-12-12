@@ -38,7 +38,9 @@ engineering and collaboration rules. The [supplied handoff](docs/handoff-2026102
 references, preserved in their original language; no cloud register has been
 updated. Engineering plans and reports use English. The user-requested product documentation in `docs/prd/` retains Chinese, including the original product language and copy. This does not change the application's UI language.
 
-Tap **开始专注** to start the displayed time. Tap the digits or the pencil to adjust the length on the ruler. Applying the new value returns to preparation. Choose **给我一句鼓励** to hear from the companion in a speech bubble and optionally favorite its words. Reading stays open while the timer changes.
+Tap **开始专注** to start the displayed time. Tap the digits or the pencil to adjust the length on the ruler. Applying the new value returns to preparation. Pause and choose **给我一句鼓励** to hear from the companion in a speech bubble and optionally favorite its words. Reading stays open while the timer changes.
+
+Tap **潮汐呼吸** to follow six breaths in one minute. The tide rises for four seconds and falls for six. When a focus session ends on screen and saves successfully, the companion offers the same guide. Choose **好呀** to begin, **先不用** to dismiss, or start the next focus immediately. Only starting a guide creates a rest session. Pause, continue or end it at any time.
 
 Open **记录 → 全部记录** to revisit a focus session or a rest. The illustrated keepsake opens the original entry. The timeline groups memories and thoughts by date, and the compact statistics count saved focus sessions only. In **生活场景**, choose an activity picture to see the sessions behind it. For example, the paper boat leads back to times the companion folded paper. The room’s furniture is initial scenery.
 
@@ -46,7 +48,7 @@ A mobile-first Pomodoro-style focus timer built with React 18, TypeScript,
 Vite and rough.js. Early and full endings receive equal supportive feedback.
 Actual time excludes pauses, includes sub-minute sessions, and is saved locally.
 The first-use default is 25 minutes. A one-off selection leaves the configured default intact.
-During focus or a break, tap the countdown to set the remaining minutes. Adjusting a paused timer keeps it paused. History retains the time already spent in the same session.
+During focus or a longer break restored from an earlier version, tap the countdown to set the remaining minutes. The breathing guide has a fixed length. Adjusting a paused timer keeps it paused. History retains the time already spent in the same session.
 
 See [PLAN.md](PLAN.md) for scope, invariants and acceptance checks, and
 [AGENTS.md](AGENTS.md) for architecture rules.

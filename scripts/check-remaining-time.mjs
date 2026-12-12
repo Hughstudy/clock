@@ -136,9 +136,28 @@ export async function checkRemainingTime(browser, url, check, output) {
       record.elapsedMs === spent + 2 * minute && record.targetMs === record.elapsedMs)
     await button(dialog, '查看结果').click()
 
-    await button(page, '计时休息').click()
+    await button(page, '潮汐呼吸').click()
+    await button(page, '暂停引导').waitFor()
+    const guide = (await snapshot(page)).timer.session
+    check('The one-minute guide has a fixed clock and no remaining-time editor',
+      guide.durationMs === minute && await page.locator('.tide-guide').isVisible() &&
+      !await restClock(page).count() && !await page.locator('.fp-clock-edit').count())
+
+    // Retain a real session ID and scene assignment, restoring the former five-minute schedule.
+    await page.evaluate(({ key, durationMs }) => {
+      const state = JSON.parse(localStorage.getItem(key))
+      const session = state.timer.session
+      session.durationMs = durationMs
+      session.deadline = session.startedAt + durationMs
+      state.revision++
+      localStorage.setItem(key, JSON.stringify(state))
+    }, { key, durationMs: 5 * minute })
+    await page.reload()
     await button(page, '暂停休息').waitFor()
     const rest = (await snapshot(page)).timer.session
+    check('An older five-minute rest reopens with its own editable clock',
+      rest.id === guide.id && rest.durationMs === 5 * minute && await restClock(page).isVisible() &&
+      await button(page, '结束休息').isVisible() && !await page.locator('.tide-guide').count())
     const tools = page.getByRole('dialog', { name: '专注工具', exact: true })
     check('Running rest has no pause-tools entry', !await button(page, '专注工具').count() && !await tools.count())
     await button(page, '暂停休息').click()

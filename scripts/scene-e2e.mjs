@@ -9,14 +9,16 @@ import react from '@vitejs/plugin-react'
 
 // Isolated browser profiles only. Production accounting is exercised through
 // the UI; Playwright's clock advances deadlines without waiting real minutes.
-const output = process.env.SCENE_E2E_OUTPUT || await mkdtemp(path.join(tmpdir(), 'clock-scenes-e2e-'))
+const output = process.env.SCENE_E2E_OUTPUT ? path.resolve(process.env.SCENE_E2E_OUTPUT) : await mkdtemp(path.join(tmpdir(), 'clock-scenes-e2e-'))
 await mkdir(output, { recursive: true })
 process.env.BASE_PATH = '/clock/'
-await build({ base: '/clock/' })
+// Keep this production build separate from dist while other browser checks are running.
+const appDist = await mkdtemp(path.join(output, 'app-'))
+await build({ base: '/clock/', build: { outDir: appDist, emptyOutDir: false } })
 const fixtureRoot = path.resolve('preview/animation')
 const fixtureDist = path.join(output, 'fixture')
 await build({ configFile: false, root: fixtureRoot, base: '/', plugins: [react()], build: { outDir: fixtureDist, emptyOutDir: true } })
-const appServer = await preview({ base: '/clock/', preview: { host: '127.0.0.1', port: 0, strictPort: false } })
+const appServer = await preview({ base: '/clock/', build: { outDir: appDist }, preview: { host: '127.0.0.1', port: 0, strictPort: false } })
 const fixtureServer = await preview({ configFile: false, root: fixtureRoot, base: '/', build: { outDir: fixtureDist }, preview: { host: '127.0.0.1', port: 0, strictPort: false } })
 const appUrl = `http://127.0.0.1:${appServer.httpServer.address().port}/clock/`
 const fixtureUrl = `http://127.0.0.1:${fixtureServer.httpServer.address().port}/`
@@ -47,8 +49,6 @@ async function endEarly(page) {
   await untilSaved(page, s => s.records.some(record => record.sessionId === id), 'confirmed early end')
 }
 async function focusReady(page) {
-  const focus = page.getByRole('button', { name: '返回专注', exact: true })
-  if (await focus.isVisible()) await focus.click()
   await page.getByRole('button', { name: '开始专注', exact: true }).waitFor()
 }
 
@@ -76,6 +76,13 @@ async function inspectSpeech(page, id) {
   await showFocusTools(page)
   const paused = (await readSaved(page)).data.timer.session
   const ask = page.getByRole('button', { name: '给我一句鼓励', exact: true })
+  // The preceding viewport changes can leave the clock and art in a real
+  // 450ms CSS transition, even after advancing the emulated page clock.
+  // Let the phone layout settle before deciding which reader a quote fits.
+  await page.locator('.fp-art, .fp-digits, .fp-step').evaluateAll(async elements => {
+    const transitions = elements.flatMap(el => el.getAnimations().filter(animation => animation instanceof CSSTransition))
+    await Promise.all(transitions.map(animation => animation.finished))
+  })
   await ask.click()
   const reader = page.getByRole('region', { name: '一句鼓励' })
   await reader.waitFor()
@@ -104,26 +111,32 @@ async function inspectSpeech(page, id) {
     await page.clock.runFor(220)
   }
   check(`${id}: a normal-sized phrase remains available at the original phone viewport`, await speech.count() === 1)
-  const geometry = await page.evaluate(() => {
-    const speech = document.querySelector('.fp-companion-speech[data-visible="true"]')
-    if (!speech) return null
+  // Playwright's clock drives JavaScript, but the browser composites fp-speak
+  // independently. A pseudo-element's computed left is in unscaled CSS pixels.
+  const geometry = () => speech.evaluate(speech => {
     const b = speech.getBoundingClientRect()
     const h = document.querySelector('[data-scene-part="creature"] [data-part="tuft"]').getBoundingClientRect()
     const art = [...document.querySelectorAll('.home [data-scene-hand]')].map(node => node.getBoundingClientRect())
     const time = document.querySelector('.fp-digits').getBoundingClientRect()
     const tail = getComputedStyle(speech, '::after')
-    return { tailX: b.left + parseFloat(tail.left) + 17, headX: h.left + h.width / 2,
+    const scale = b.width / speech.offsetWidth
+    return { tailX: b.left + (parseFloat(tail.left) + 17) * scale, headX: h.left + h.width / 2, scale, hands: art.length,
       gap: h.top - (b.bottom + 12), belowClock: b.top >= time.bottom - 1,
       clear: art.length === 2 && art.every(r => r.top >= b.bottom || r.right <= b.left || r.left >= b.right) }
   })
-  check(`${id}: the speech tail points at this companion and the quote clears its hands and clock`,
-    geometry && Math.abs(geometry.tailX - geometry.headX) < 3 && geometry.gap >= 0 && geometry.gap < 11 && geometry.belowClock && geometry.clear)
+  const entrance = await geometry()
+  await speech.evaluate(element => Promise.all(element.getAnimations().filter(a => a.animationName === 'fp-speak').map(a => a.finished)))
+  const settled = await geometry()
+  const aligned = g => Math.abs(g.tailX - g.headX) < 3 && g.gap >= 0 && g.gap < 11 && g.belowClock && g.clear
+  if (!aligned(entrance) || !aligned(settled)) console.error(id, { entrance, settled })
+  check(`${id}: the speech tail points at this companion and the quote clears its hands and clock during and after entry`,
+    aligned(entrance) && aligned(settled))
   await page.screenshot({ path: path.join(output, `reading-${id}.png`), animations: 'disabled' })
   await reader.getByRole('button', { name: '收到鼓励了', exact: true }).click()
   const after = (await readSaved(page)).data.timer.session
   check(`${id}: reading preserves the paused session and its remaining time`,
     session.id === after?.id && after.status === 'paused' && after.remainingMs === paused.remainingMs)
-  await page.getByRole('button', { name: /^继续(专注|休息)$/ }).click()
+  await page.getByRole('button', { name: id.startsWith('R') ? '继续引导' : '继续专注', exact: true }).click()
   await untilSaved(page, s => s.timer.session?.status === 'running', 'resume after reading')
   for (const viewport of [{width:320,height:568},{width:430,height:932},{width:375,height:850}]) {
     await page.setViewportSize(viewport)
@@ -281,9 +294,12 @@ try {
         !(await page.getByText(/伙伴有了新活动/).isVisible()) && await sceneAttribute(page, 'phase') === 'idle')
     }
   }
-  check('Four full focus sessions still suggest a long break', (await readSaved(page)).data.timer.phase === 'longBreak')
-
   await focusReady(page)
+  const fourth = (await readSaved(page)).data.timer
+  check('The fourth completion keeps the compatibility phase and still offers breathing without auto-start',
+    fourth.phase === 'longBreak' && fourth.completedFocusCount === 4 && !fourth.session &&
+    await page.getByRole('button', { name: '潮汐呼吸', exact: true }).isVisible())
+
   await primary.click()
   const finalActive = await untilSaved(page, s => !!s.timer.session, 'cross-tab focus start')
   const finalScene = finalActive.timer.session.scene.sceneId
@@ -327,15 +343,12 @@ try {
   const focusRecords = (await readSaved(page)).data.records.length
   const restScenes = []
   for (let i = 0; i < 3; i++) {
-    if (i > 0) {
-      await focusReady(page)
-      await page.getByRole('button', { name: '选择休息', exact: true }).click()
-    }
-    await page.getByRole('button', { name: i === 0 ? '计时休息' : '开始休息', exact: true }).click()
-    const rest = await untilSaved(page, s => s.timer.phase !== 'focus' && !!s.timer.session, 'rest start')
+    await focusReady(page)
+    await page.getByRole('button', { name: '潮汐呼吸', exact: true }).click()
+    const rest = await untilSaved(page, s => s.timer.phase === 'shortBreak' && s.timer.session?.durationMs === 60_000, 'one-minute breathing')
     restScenes.push(rest.timer.session.scene.sceneId)
     await inspectSpeech(page, rest.timer.session.scene.sceneId)
-    await page.getByRole('button', { name: '结束休息', exact: true }).click()
+    await page.getByRole('button', { name: '结束引导', exact: true }).click()
     await untilSaved(page, s => s.timer.phase === 'focus' && !s.timer.session, 'rest ending')
     check(`Rest ${i + 1} ends without a focus tier`, await sceneAttribute(page, 'tier') === '')
   }

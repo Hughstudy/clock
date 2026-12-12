@@ -3,6 +3,7 @@ import type { ReadingSceneView } from './presentation'
 import { sampleFoodPose } from './scene-food-rig'
 import { drawWandArm } from './scene-wand-arm'
 import { palmArc, roundedReach } from './scene-reach'
+import { readingTurnWindow } from './scene-playback'
 
 export interface ScenePoint { x: number; y: number }
 /** Five connected cubic curves. Every named pose keeps the same shoulder root. */
@@ -90,8 +91,11 @@ export function focusAttentionTransforms(a: FocusAttention): { head: string | un
   }
 }
 const point = (x: number, y: number): ScenePoint => ({ x, y })
-/** Point where the ticket emerges from between the leaves at the near edge. */
-export const bookTicketAnchor = (position: number) => point(148 + 23 * position, 174.5 + 4.1 * position)
+/** The ticket slides along the left fore-edge, from the page corner toward the reader. */
+export function bookTicketAnchor(position: number, pageLift = 0): ScenePoint {
+  const along = (17 + 11 * position) / 29
+  return point(111 + 29 * along, 162 - pageLift + (11 + pageLift) * along)
+}
 
 function readingBookHandling(reading: ReadingSceneView, input: ScenePoseInput): number {
   if (reading.stage === 'closed') {
@@ -102,9 +106,10 @@ function readingBookHandling(reading: ReadingSceneView, input: ScenePoseInput): 
   if (reading.stage === 'open') return 0
   if (reading.stage === 'turn' && !input.staticOnly) {
     // The physical turn lasts a few seconds, even in the longer chapter.
-    const start = reading.variant === 'hat' ? .35 : .25
-    const length = reading.variant === 'hat' ? .075 : .003
-    return .4 * span(input.progress, start, start + length)
+    const { start, length } = readingTurnWindow(reading.variant)
+    // The hand and the page ease separately below. Easing the clock as well bunches
+    // both motions into the middle of the turn.
+    return .4 * clamp((input.progress - start) / length)
   }
   // The spread remains open when the user stays with the last page or ends manually.
   return .4
@@ -233,6 +238,22 @@ const BLOCK_SEAT_X = 52
 function cupAnchor(local: ScenePoint, cup: SceneObject & {scale:number}): ScenePoint { return transformScenePoint(point(local.x*cup.scale,local.y*cup.scale),cup) }
 const contact = (name: string, hand: ScenePoint, prop: ScenePoint, active = true): SceneContact => ({ name, hand, prop, active })
 
+/** The forearm bends toward the viewer as the cup passes below the shoulder.
+ * Lift the handle just clear of the saucer, then lower it the last three units.
+ * The empty palm follows the same way back from the handle. */
+function drinkHandPath(shoulder: ScenePoint, inner: ScenePoint, outer: ScenePoint, amount: number): ScenePoint {
+  if (amount <= 0) return inner
+  if (amount >= 1) return outer
+  const x = mix(inner.x, outer.x, amount)
+  const low = shoulder.y + 31
+  if (x < shoulder.x) {
+    const inward = (shoulder.x - x) / (shoulder.x - inner.x)
+    return point(x, mix(low, inner.y, inward ** 2))
+  }
+  const outward = (x - shoulder.x) / (outer.x - shoulder.x)
+  return point(x, mix(low, outer.y - 3, span(outward,0,.75)) + 3 * span(outward,.75,1))
+}
+
 /** A carried block eases between [time, x, bottom] stops. */
 function carry(t: number, stops: readonly (readonly [number, number, number])[]): SceneObject {
   let from = stops[0]!, to = from
@@ -313,29 +334,38 @@ export function sampleScenePose(input: ScenePoseInput): ScenePoseFrame {
     const reading = input.reading
     const handling = reading ? readingBookHandling(reading, input) : p
     const ls = point(111,143), rs = point(213,143)
-    const leftRest = point(136,169), rightRest = point(188,169)
+    // Hold the raised picture book by its sides so the dog and its hat stay visible.
+    const leftRest = reading?.variant === 'hat' ? point(116,174) : point(136, reading ? 162 : 169)
+    const rightRest = point(324 - leftRest.x, leftRest.y)
     let leftPalm = leftRest, rightPalm = rightRest
-    const turn = span(handling,.12,.34)
+    const turn = reading ? span(handling,.07,.38) : span(handling,.12,.34)
     book.reading = reading
     book.pageLift = reading?.variant === 'hat' ? 9 : 0
     book.turn = reading ? 1 - turn : turn
-    book.close = span(handling,.815,.957)
+    // The chapter gives the cover two equal arcs. It slows at the spine for
+    // the handoff instead of crossing it at full speed in the brief ending.
+    const closeStart = .63, handoff = .79, closeEnd = .95
+    book.close = reading
+      ? .5 * (span(handling,closeStart,handoff) + span(handling,handoff,closeEnd))
+      : span(handling,.815,.957)
     const edge = (fraction: number, rise: number) => point(
       150 + 39 * Math.cos(fraction * Math.PI), 162 - book.pageLift - rise * Math.sin(fraction * Math.PI))
     book.corner = edge(book.turn,5)
     // Thumb near the fore-edge turns a page; it can settle onto its own stack.
-    const pageGrip = point(.74*book.corner.x+.26*150+16, .74*book.corner.y+.26*(169-book.pageLift)+8+book.pageLift*.55)
-    const grasp = span(handling,.08,.12) * (1-span(turn,.30,.46))
+    const corner = reading ? edge(1 - Math.min(turn,.22),5) : book.corner
+    const pageGrip = point(.74*corner.x+.26*150+16, .74*corner.y+.26*(169-book.pageLift)+8+book.pageLift*.55)
     if (reading) {
-      // Turning back starts on the left. The ticket stays put until a saved chapter moves it.
+      // Let go as the leaf rises, before it could pull the arm across the spine.
+      const grasp = span(handling,0,.07) * (1-span(turn,.22,.78))
       leftPalm = palmArc(ls,leftPalm,pageGrip,grasp)
       if (grasp===1) contacts.push(contact('page-corner',leftPalm,pageGrip))
-      book.ticketPosition = reading.bookmark === 'next' ? 1 : span(handling,.50,.69)
-      const grip = bookTicketAnchor(book.ticketPosition)
-      const hold = span(handling,.40,.50) * (1-span(handling,.69,.75))
+      book.ticketPosition = reading.bookmark === 'next' ? 1 : span(handling,.49,.60)
+      const grip = bookTicketAnchor(book.ticketPosition, book.pageLift)
+      const hold = span(handling,.40,.49) * (1-span(handling,.60,.69))
       leftPalm = palmArc(ls,leftPalm,grip,hold)
       if (hold===1) contacts.push(contact('bookmark',leftPalm,grip))
     } else {
+      const grasp = span(handling,.08,.12) * (1-span(turn,.30,.46))
       rightPalm = palmArc(rs,rightPalm,pageGrip,grasp)
       if(grasp===1)contacts.push(contact('page-corner',rightPalm,pageGrip))
       const ribbon = span(p,.5,.56) * (1-span(p,.68,.74))
@@ -349,11 +379,16 @@ export function sampleScenePose(input: ScenePoseInput): ScenePoseFrame {
     const close = book.close
     book.coverEdge = edge(close,4)
     book.coverFront = point(book.coverEdge.x+29,book.coverEdge.y+11+book.pageLift)
-    // Slide the supporting palm along the fore-edge as its perspective turns.
-    const rightGrip = pointMix(book.coverEdge,book.coverFront,span(close,.1,.5))
-    const leftGrip = pointMix(book.coverEdge,book.coverFront,.76 * span(close,.54,.90))
-    const rightHold = span(handling,.75,.815) * (1-span(close,.50,.57))
-    const leftHold = span(close,.40,.50) * (1-span(handling,.957,1))
+    // At the spine each palm meets its own end of the edge. Approach or release
+    // at that fixed point so neither hand chases the other half of the swing.
+    const rightGrip = reading && close > .5 ? point(179,169)
+      : pointMix(book.coverEdge,book.coverFront,span(close,.1,.5))
+    const leftGrip = reading && close < .5 ? point(150,158)
+      : pointMix(book.coverEdge,book.coverFront,.76 * (reading ? span(close,.5,1) : span(close,.54,.90)))
+    const rightHold = reading ? span(handling,.54,closeStart) * (1-span(handling,handoff,.91))
+      : span(handling,.75,.815) * (1-span(close,.50,.57))
+    const leftHold = reading ? span(handling,.69,handoff) * (1-span(handling,closeEnd,1))
+      : span(close,.40,.50) * (1-span(handling,.957,1))
     rightPalm = palmArc(rs,rightPalm,rightGrip,rightHold)
     leftPalm = palmArc(ls,leftPalm,leftGrip,leftHold)
     left = roundedReach('left',ls,leftPalm); right = roundedReach('right',rs,rightPalm)
@@ -381,26 +416,27 @@ export function sampleScenePose(input: ScenePoseInput): ScenePoseFrame {
     const ls = point(111,143), rs = point(213,143)
     const ending = input.status === 'ended'
     const put = ending ? (input.actionKind === 'ending' ? a : 1) : 0
-    const travel = span(put,.2,.85)
+    // The empty hand has almost as far to go back as the cup travels out.
+    // Let the cup settle on its saucer for a moment before releasing the handle.
+    const lift = .14, land = .65, release = .68
+    const travel = span(put,lift,land)
     const sip = ending ? previousPulse : pulse
     cup.x=154; cup.y=169-10*sip; cup.angle=-2*sip || 0
     const heldBase = cupAnchor(SCENE_CUP_BASE,cup)
     const heldHandle = cupAnchor(SCENE_CUP_HANDLE,cup)
     const parked = {x:226,y:176,scale:cup.scale,angle:0}
     if(ending && put>0){
-      // Carry the cup around the shoulder at a comfortable distance. The
-      // handle stays in the hand even as the cup rotates back to level.
-      cup.angle *= 1-span(put,0,.2)
-      const handle = palmArc(rs,heldHandle,cupAnchor(SCENE_CUP_HANDLE,parked),travel)
+      cup.angle *= 1-span(put,0,lift)
+      const handle = drinkHandPath(rs,heldHandle,cupAnchor(SCENE_CUP_HANDLE,parked),travel)
       const offset = cupAnchor(SCENE_CUP_HANDLE,{x:0,y:0,angle:cup.angle,scale:cup.scale})
       cup.x = handle.x-offset.x; cup.y = handle.y-offset.y
       if(travel===1){cup.x=parked.x;cup.y=parked.y;cup.angle=0}
     }
-    cup.held = 1-span(put,.85,.95)
+    cup.held = 1-span(put,release,.95)
     const rightHandle = cupAnchor(SCENE_CUP_HANDLE,cup)
-    const leftRelease = span(put,0,.2), rightRelease = span(put,.85,1)
+    const leftRelease = span(put,0,lift), rightRelease = span(put,release,1)
     left = roundedReach('left',ls,palmArc(ls,heldBase,restLeft.palm,leftRelease))
-    right = roundedReach('right',rs,palmArc(rs,rightHandle,mirror(restLeft).palm,rightRelease))
+    right = roundedReach('right',rs,drinkHandPath(rs,mirror(restLeft).palm,rightHandle,1-rightRelease))
     contacts.push(contact('cup-base',left.palm,heldBase,leftRelease===0),contact('cup-handle',right.palm,rightHandle,rightRelease===0))
   } else if(input.id==='F1') {
     const serving = sampleFoodPose(p, left, right, rotateArm)

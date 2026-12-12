@@ -26,6 +26,9 @@ export function ThoughtPanel({ thoughts, canEdit, compact = false, onReview }: P
   const showLength = !compact || tooLong
   const clearing = thoughts.clearingExistingText
   const canSaveCurrent = canEdit && thoughts.canSave && !thoughts.saving
+  // Erasing a new draft keeps its original creation time and session. Only an
+  // explicit switch can retire it and begin a different thought.
+  const canSwitch = !!thoughts.text || (!thoughts.isExisting && thoughts.hasDraft)
   if (thoughts.pendingEdit) return (
     <div ref={switchPrompt} className="thought-switch">
       <p>{copy.switchDraft}</p>
@@ -64,7 +67,7 @@ export function ThoughtPanel({ thoughts, canEdit, compact = false, onReview }: P
         {thoughts.conflict && <button type="button" className="btn btn-secondary"
           disabled={!canEdit || tooLong || !thoughts.text.trim()} onClick={thoughts.saveAsNew}>{copy.saveAsNew}</button>}
         {thoughts.conflict && <button type="button" className="btn btn-secondary" onClick={thoughts.reloadLatest}>{copy.reloadLatest}</button>}
-        {!compact && !thoughts.conflict && !!thoughts.text && <button type="button" className="btn btn-secondary" onClick={thoughts.writeAnother}>{copy.writeAnother}</button>}
+        {!compact && !thoughts.conflict && canSwitch && <button type="button" className="btn btn-secondary" onClick={thoughts.writeAnother}>{copy.writeAnother}</button>}
       </div>
     </form>
   )

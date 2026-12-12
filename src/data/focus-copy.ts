@@ -3,7 +3,7 @@
  * variants, selected using that session's own receipt.
  */
 export const focusCopy = {
-  startFocus: '开始专注', startRest: '开始休息',
+  startFocus: '开始专注',
   prepareFocus: '准备专注',
   showControls: '显示计时控制', handleHint: '点这里暂停或结束',
   minutes: (minutes: number) => `${minutes} 分钟`,
@@ -21,7 +21,6 @@ export const focusCopy = {
   remainingChanged: '计时安排已经变化，请返回钟面查看后再调。',
   remainingUnavailable: '本段距时长上限不足 1 分钟，当前无法再设置完整的分钟数。',
   remainingRejected: '这次调整没有生效，请核对剩余时间后重试。',
-  restMode: '选择休息', focusMode: '返回专注',
   ready: '准备好了', running: '计时中', paused: '已暂停',
   cancelEnd: '返回计时', endQuestion: '结束本次专注？', confirmEnd: '确认结束',
   endExplanation: '本次将按实际计时时长记录。', endExpired: '本次专注已结束。可以返回查看实际计时和保存状态。',

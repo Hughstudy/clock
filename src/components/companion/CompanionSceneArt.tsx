@@ -138,7 +138,7 @@ function Book({frame}:{frame:ScenePoseFrame}){
         : [0,1].map(i=><P key={i} d={`M${154+(x-150)*.15+5*i} ${172+i*4+(y-162)*.15-pageLift*.7} Q${midX+4} ${midY+1+i*4} ${155+(x-150)*.83+5*i} ${y+4+i*4}`} c="softline"/>)}
     </g>
     <P d={`M150 ${spine.y} Q${(150+corner.x)/2} ${corner.y-4} ${corner.x} ${corner.y} l29 ${11+pageLift} Q${(150+corner.x)/2+29} ${corner.y+9+pageLift} 179 180 Z`} c="paper" opacity={Math.sin(turn*Math.PI)*(1-close)}/>
-    {reading ? <ReadingTicket position={frame.book.ticketPosition}/> : <g transform={`translate(${midX+7} ${midY})`} opacity={ribbon}>
+    {reading ? <ReadingTicket position={frame.book.ticketPosition} pageLift={pageLift}/> : <g transform={`translate(${midX+7} ${midY})`} opacity={ribbon}>
       <P d="M-3 0 L3 -1 L12 19 L8 17 L6 20Z" c="pink"/>
     </g>}
     <P d={cover} c="green" opacity={outerCover}/>

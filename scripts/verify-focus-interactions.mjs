@@ -236,18 +236,19 @@ try {
   // The status sheet is modal: close it, carry on, and find the same retry there afterwards.
   await page.keyboard.press('Escape')
   await dialog(page).waitFor({ state: 'detached' })
-  await tap(page, '计时休息')
-  await button(page, '暂停休息').waitFor()
+  await tap(page, '潮汐呼吸')
+  await button(page, '暂停引导').waitFor()
   await failWrites(page, false)
   await tap(page, '查看状态')
   await tap(dialog(page), '重试保存')
   await page.waitForFunction(k => JSON.parse(localStorage.getItem(k)).timer.phase === 'shortBreak', key)
   const healed = await snapshot(page)
-  check('Retry during rest persists the original focus end once', healed.records.filter(r => r.sessionId === failingSession).length === 1 && healed.timer.session?.status === 'running')
+  check('Retry during breathing persists the original focus end once', healed.records.filter(r => r.sessionId === failingSession).length === 1 &&
+    healed.timer.session?.status === 'running' && healed.timer.session.durationMs === 60_000)
   if (await dialog(page).count()) await page.keyboard.press('Escape')
-  await tap(page, '结束休息')
+  await tap(page, '结束引导')
   await button(page, '开始专注').waitFor()
-  check('Ending a rest lands directly on a one-tap focus start', !(await snapshot(page)).timer.session && await button(page, '开始专注').isEnabled())
+  check('Ending breathing lands directly on a one-tap focus start', !(await snapshot(page)).timer.session && await button(page, '开始专注').isEnabled())
   await tap(page, '开始专注')
   await button(page, '暂停专注').waitFor()
   const held = (await snapshot(page)).timer.session
@@ -258,7 +259,7 @@ try {
   await button(page, '开始专注').waitFor()
   await page.mouse.up()
   const released = await snapshot(page)
-  check('Releasing a held Pause after expiry cannot start the next focus or a rest',
+  check('Releasing a held Pause after expiry cannot start the next focus or breathing',
     !released.timer.session && released.records.filter(r => r.sessionId === held.id).length === 1)
   await button(page, '开始专注').waitFor()
   check('Showing the next focus choice does not start it', !(await snapshot(page)).timer.session)

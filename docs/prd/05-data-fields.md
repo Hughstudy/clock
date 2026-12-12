@@ -88,8 +88,8 @@
 | --- | --- | --- | --- | --- |
 | `singleton` | INTEGER；整数1；主键 | 新库显式1 | 初始化/受控替换；常规不变 | 恰有一行 |
 | `focus_default_min` | INTEGER；整数分钟1—120 | 新库25；导入必须显式有值 | 明确改默认或重置；同值普通提交不写 | 实际改值才清last_focus_min；不改活动会话target_ms |
-| `short_rest_min` | INTEGER；整数分钟1—60 | 新库5；导入不补默认 | 明确修改/重置；同值不写 | 不清专注时长记忆，不改正在进行的休息 |
-| `long_rest_min` | INTEGER；整数分钟1—90 | 新库15；导入不补默认 | 明确修改/重置；同值不写 | 只影响以后休息 |
+| `short_rest_min` | INTEGER；整数分钟1—60 | 新库5；导入不补默认 | 明确修改/重置；同值不写 | 旧版兼容。不清专注时长记忆，不改活动休息或引导时长 |
+| `long_rest_min` | INTEGER；整数分钟1—90 | 新库15；导入不补默认 | 明确修改/重置；同值不写 | 旧版兼容，不决定潮汐呼吸时长 |
 | `last_focus_min` | INTEGER；整数分钟1—120或NULL | 新库NULL，表示没有生效的单次专注记忆 | 明确选值并成功开始时更新；默认实际改动/明确重置时清除 | 开始失败、试选、休息、使用默认或记忆启动不写；同值不递增偏好版本 |
 | `sound_enabled` | INTEGER；布尔整数0/1 | 新库0；参考线内不省略字段 | 用户明确开关；系统播放能力单独判断 | 试听/权限拒绝不改偏好；只决定到时提示偏好 |
 | `reduce_motion` | INTEGER；布尔整数0/1 | 新库显式0，按初始化规则 | 用户明确选择；系统设置只参与有效表现计算 | 实际减少动态＝应用偏好或系统要求；不得把系统值反写成用户选择 |
@@ -107,7 +107,7 @@
 | 字段 | 类型与值域 | 新建/NULL含义 | 产生与更新边界 | 关联/校验重点 |
 | --- | --- | --- | --- | --- |
 | `session_id` | TEXT；非空稳定ID；主键 | 受理开始前分配；失败重试沿原值 | 受控开始创建；以后不可改 | 一段一个身份；非全局跨表键，关联必须带对象类型 |
-| `mode` | TEXT；focus/short_rest/long_rest | 开始时从用户确认的模式写入 | 开始事实，终身固定 | 休息不是focus；不因跳过休息改为专注 |
+| `mode` | TEXT；focus/short_rest/long_rest | 开始时从用户确认的模式写入 | 开始事实，终身固定 | 潮汐呼吸使用 `short_rest`（原型 `shortBreak`）。休息不计专注，跳过邀请不改变模式 |
 | `state` | TEXT；running/paused/ended/legacy_unknown | 原生开始running；恢复备份活动段paused | 计时命令转换；ended冻结；legacy_unknown只读兼容 | 活动全库至多一个；legacy_unknown不等于暂停或可继续 |
 | `provenance` | TEXT；native/legacy | 正常开始native；迁移须有源依据才写legacy | 受控新建/迁移；固定 | 普通命令不得从UI接收legacy绕过要求 |
 | `has_start_fact` | INTEGER；布尔整数0/1 | native=1；legacy=0表示未证实开始，不表示历史没发生 | 随可靠开始依据确定，常规固定 | 参与只读focus且1；不因有结束记录就补1 |

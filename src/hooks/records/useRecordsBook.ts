@@ -40,7 +40,7 @@ export function useRecordsBook(props: RecordsBookInput) {
   function applySearch(value: string) {
     announceResults.current = true
     const q = value.trim()
-    navigate({ ...where, query: q, listPage: 1, detail: { kind: 'results' } }, 'forward', { top: 0, input: q })
+    navigate({ ...where, query: q, listPage: 1, detail: q ? { kind: 'results' } : null }, 'forward', { top: 0, input: q })
   }
   const roomPages = detail?.kind === 'room' ? (groups.get(detail.scene) ?? []) : []
   const roomPage =
@@ -116,17 +116,7 @@ export function useRecordsBook(props: RecordsBookInput) {
   }
   function setMonth(value: string | null) {
     announceResults.current = true
-    navigate(
-      {
-        ...where,
-        month: value,
-        listPage: 1,
-        story: '',
-        detail: chapter === 'story' ? { kind: 'contents' } : query ? { kind: 'results' } : null,
-      },
-      'back',
-      { top: 0 }
-    )
+    navigation.applyMonth(value)
   }
   const linkedNotes = detail?.kind === 'linked' ? (view.recordBySession.get(detail.id)?.thoughts ?? []) : []
   const listItems =

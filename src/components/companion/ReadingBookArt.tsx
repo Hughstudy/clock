@@ -26,10 +26,10 @@ export function PictureBookPage({ stage }: { stage: ReadingSceneView['stage'] })
 }
 
 /** The exposed end of the ticket sits against the near edge even while the cover turns. */
-export function ReadingTicket({ position }: { position: number }) {
-  const anchor = bookTicketAnchor(position)
+export function ReadingTicket({ position, pageLift }: { position: number; pageLift: number }) {
+  const anchor = bookTicketAnchor(position, pageLift)
   return <g data-scene-part="reading-ticket" data-bookmark={position >= 1 ? 'next' : 'original'}
-    transform={`translate(${anchor.x} ${anchor.y}) rotate(10)`}>
+    transform={`translate(${anchor.x} ${anchor.y}) rotate(${Math.atan2(11 + pageLift, 29) * 180 / Math.PI})`}>
     <path d="M-5.5 0 H5.5 L7.2 6 Q5.9 6.5 7.7 7.8 L8.3 10.5 H-3.1 L-3.8 8 Q-2.2 7.3 -4.2 6Z"
       fill="#e9bc70" stroke="#997143" strokeWidth=".9"/>
     <path d="M-3 3.4 H4.1 M-2.1 7.4 H5.4" fill="none" stroke="#a57b47" strokeWidth=".9" strokeDasharray="1.8 1.2"/>

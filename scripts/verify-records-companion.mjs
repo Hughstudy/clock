@@ -150,12 +150,13 @@ try {
   await back(page)
   await back(page)
   await press(page, '专注')
-  await press(page, '计时休息')
+  await press(page, '潮汐呼吸')
   await page.waitForFunction(k => JSON.parse(localStorage.getItem(k)).timer.session, key)
-  const manual = (await snapshot(page)).timer.session
+  const { session: manual, phase } = (await snapshot(page)).timer
+  check('The result action starts one minute of breathing', phase === 'shortBreak' && manual.durationMs === 60_000)
   await fixTime(page, t0 + 63_000)
   await failWrites(page)
-  await press(page, '结束休息')
+  await press(page, '结束引导')
   await openRecords(page)
   await tab(page, 'room').click()
   const restStamp = leaf(page).locator('[data-jl-source="' + manual.scene.sceneId + '"]')
@@ -168,16 +169,16 @@ try {
   await back(page)
   await press(page, '专注')
   await fixTime(page, Date.parse('2026-11-03T23:59:00+08:00'))
-  await press(page, '选择休息')
-  await press(page, '开始休息')
+  await press(page, '潮汐呼吸')
   await page.waitForFunction(k => JSON.parse(localStorage.getItem(k)).timer.session, key)
   const elapsed = (await snapshot(page)).timer.session
   await fixTime(page, elapsed.deadline + 60_000)
   await page.reload()
   await openRecords(page)
   const expired = (await snapshot(page)).restMemories.find(r => r.sessionId === elapsed.id)
-  check('Rest expiry survives reload with the actual deadline and captured day without changing focus cadence',
-    expired?.endedAt === elapsed.deadline && expired.elapsedMs === elapsed.durationMs && expired.dateKey === '2026-11-04' &&
+  check('Breathing expiry survives reload at midnight in the captured zone without changing focus cadence',
+    expired?.endedAt === elapsed.deadline && expired.elapsedMs === elapsed.durationMs && expired.elapsedMs === 60_000 &&
+    expired.dateKey === '2026-11-04' && expired.endReason === 'deadline' &&
     (await snapshot(page)).timer.completedFocusCount === base.timer.completedFocusCount)
   await context.close()
 

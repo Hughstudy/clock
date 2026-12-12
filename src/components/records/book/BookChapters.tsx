@@ -51,7 +51,7 @@ export function BookChapters({ props, book }: BookViewProps) {
     return (
       <>
         <PageHead
-          kicker={monthLabel(month)}
+          kicker={query ? `${monthLabel(month)} · “${query}”` : monthLabel(month)}
           title={query ? '搜索结果' : '随手便笺'}
           stamp={showArt ? 'notebook' : undefined}
         />

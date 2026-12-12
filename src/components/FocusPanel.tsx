@@ -75,6 +75,12 @@ function revealInPanel(panel: HTMLDialogElement, element: Element | null) {
   else if (item.top < bounds.top) body.scrollTop += item.top - bounds.top
 }
 
+// Native dialogs retarget backdrop clicks to the dialog itself, including its padding.
+function outsidePanel(panel: HTMLDialogElement, x: number, y: number) {
+  const rect = panel.getBoundingClientRect()
+  return x < rect.left || x > rect.right || y < rect.top || y > rect.bottom
+}
+
 interface Props {
   title: string
   onClose: () => void
@@ -99,6 +105,7 @@ interface Props {
  */
 export function FocusPanel({ title, onClose, onBack = onClose, timerSummary, children, closeLabel = '返回', quietTitle = false, presentation = 'standard', anchor = null }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
+  const outsidePress = useRef(false)
   const drag = useSheetDrag(ref, onClose, !anchor)
   useLayoutEffect(() => {
     const panel = ref.current
@@ -126,7 +133,16 @@ export function FocusPanel({ title, onClose, onBack = onClose, timerSummary, chi
     panel.showModal()
     fit()
     panel.querySelector<HTMLElement>('[data-initial-focus]')?.focus({ preventScroll: true })
-    const observer = new ResizeObserver(fit)
+    // Fitting the note can change its own height as the room settles. Apply
+    // resize-driven writes after delivery, never inside that same observation.
+    let fitFrame = 0
+    const observer = new ResizeObserver(presentation === 'note' ? () => {
+      if (fitFrame) return
+      fitFrame = requestAnimationFrame(() => {
+        fitFrame = 0
+        fit()
+      })
+    } : fit)
     // The scene positions the clock after measuring its artwork. Its position can
     // change after rotation or enlarged text without changing the clock's size.
     const sceneLayout = anchor ? new MutationObserver(fit) : null
@@ -146,6 +162,7 @@ export function FocusPanel({ title, onClose, onBack = onClose, timerSummary, chi
     window.addEventListener('resize', fit)
     return () => {
       cancelAnimationFrame(frame)
+      cancelAnimationFrame(fitFrame)
       observer.disconnect()
       sceneLayout?.disconnect()
       window.removeEventListener('scroll', fit)
@@ -160,6 +177,16 @@ export function FocusPanel({ title, onClose, onBack = onClose, timerSummary, chi
     <dialog ref={ref} className={presentation === 'note' ? 'focus-panel fp-note-surface' : anchor ? 'focus-panel fp-duration-surface' : 'focus-panel'}
       data-layout={presentation === 'note' ? 'note' : anchor ? 'clock' : 'sheet'} data-presentation={presentation} aria-modal="true" aria-labelledby="focus-panel-title"
       onCancel={event => { event.preventDefault(); onBack() }}
+      onPointerDown={event => {
+        outsidePress.current = presentation === 'ruler' && event.button === 0 && event.target === event.currentTarget &&
+          outsidePanel(event.currentTarget, event.clientX, event.clientY)
+      }}
+      onPointerCancel={() => { outsidePress.current = false }}
+      onClick={event => {
+        const outside = outsidePress.current
+        outsidePress.current = false
+        if (outside && event.target === event.currentTarget && outsidePanel(event.currentTarget, event.clientX, event.clientY)) onBack()
+      }}
       onFocus={event => revealInPanel(event.currentTarget, event.target)}
       onKeyDown={event => {
         if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
@@ -180,6 +207,7 @@ export function FocusPanel({ title, onClose, onBack = onClose, timerSummary, chi
       </header>}
       {timerSummary && <p className="focus-panel__timer">{timerSummary}</p>}
       <div className="focus-panel__body">{children}</div>
+      {presentation === 'ruler' && <button type="button" className="fp-ruler-cancel text-action" onClick={onClose}>{closeLabel}</button>}
     </dialog>
   )
 }

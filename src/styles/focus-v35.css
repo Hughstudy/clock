@@ -7,12 +7,6 @@
 .home .fp-current-step { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* While a session runs the label above the time says it all; the full line stays for screen readers. */
 .home:not([data-layout='readable']) .fp-status[data-running='true'] { position: absolute; inline-size: 1px; block-size: 1px; min-block-size: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* A result or a rest to choose: the words on one side, the length on the other. */
-.home .fp-status:has(.fp-rest-choice) { justify-content: space-between; padding-inline: 4px; }
-.home .fp-rest-choice { appearance: none; -webkit-appearance: none; min-block-size: 44px; max-inline-size: 56%; padding: 0 30px 0 14px; border: 5px solid transparent; background-clip: padding-box; border-radius: 999px;
-  font: inherit; font-size: max(.875rem, 16px); font-weight: 600; color: var(--ink); text-overflow: ellipsis;
-  background-color: #ede5d6; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%232c4a78' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: right 8px center; background-size: 14px; }
 /* The two timer choices are one set of equal size; style, not size, marks the main one. */
 .home .fp-controls { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; gap: 10px;
   inline-size: min(100%, 400px); margin: 0 auto; min-block-size: var(--control-row); }
@@ -181,7 +175,6 @@
   flex-wrap: wrap; white-space: normal; line-height: 1.45; }
 .home[data-layout='readable'] .fp-status > span:first-child { display: block; -webkit-line-clamp: unset; overflow: visible; }
 .home[data-layout='readable'] .fp-current-step { white-space: normal; overflow-wrap: anywhere; }
-.home[data-layout='readable'] .fp-rest-choice { max-inline-size: 100%; }
 .home[data-layout='readable'] .fp-controls { order: 1; flex-shrink: 0; grid-template-columns: 1fr; gap: 8px; margin: 0 auto; }
 .home[data-layout='readable'] .fp-controls button { min-block-size: max(44px, 1.8rem); padding-block: 6px; }
 .home[data-layout='readable'] .fp-primary .btn-primary, .home[data-layout='readable'] .fp-primary .btn-primary:hover {
@@ -213,7 +206,4 @@
 }
 @media (max-width: 360px) {
   .home .fp-controls { gap: 8px; }
-  /* A result and its rest choice take a line each rather than squeeze. */
-  .home .fp-status:has(.fp-rest-choice) { flex-wrap: wrap; justify-content: center; block-size: auto; row-gap: 0; }
-  .home .fp-status:has(.fp-rest-choice) .fp-rest-choice { max-inline-size: 100%; }
 }

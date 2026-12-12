@@ -157,14 +157,26 @@ try {
   await button(p, '开始专注').waitFor(); const finished = (await snapshot(p)).records[0].sessionId
   await p.reload(); await button(p, '开始专注').waitFor()
   check('A recent automatic suggestion retains its actual result after reload', (await snapshot(p)).restSuggestionSessionId === finished)
-  await button(p, '计时休息').click(); await button(p, '结束休息').click()
-  await button(p, '选择休息').click(); await button(p, '开始休息').waitFor()
-  await p.reload(); await button(p, '开始休息').waitFor()
-  check('Explicit rest preparation never resurrects an old focus result', await button(p, '返回专注').isVisible() &&
-    (await snapshot(p)).timer.phase === 'shortBreak' && await p.locator('.fp-result').count() === 0)
-  await p.clock.fastForward(3601000); await p.reload(); await button(p, '开始休息').waitFor()
-  check('Explicit rest remains selected after the automatic suggestion cutoff', (await snapshot(p)).timer.phase === 'shortBreak')
-  await button(p, '返回专注').click()
+  await button(p, '潮汐呼吸').click(); await button(p, '结束引导').click()
+  await button(p, '开始专注').waitFor()
+  // Older clients could leave a short break prepared without starting it.
+  await p.evaluate(() => {
+    const key = 'whale-focus:snapshot'
+    const state = JSON.parse(localStorage.getItem(key))
+    state.timer.phase = 'shortBreak'
+    state.lastRestEnd = null
+    state.revision++
+    localStorage.setItem(key, JSON.stringify(state))
+  })
+  for (const elapsed of [0, 3601000]) {
+    if (elapsed) await p.clock.fastForward(elapsed)
+    await p.reload(); await button(p, '开始专注').waitFor()
+    const state = await snapshot(p)
+    check(`A legacy rest selection opens idle focus without resurrecting an old result ${elapsed ? 'after' : 'before'} the suggestion cutoff`,
+      !state.timer.session && !state.restSuggestionSessionId && state.records.length === 1 && state.restMemories.length === 1 &&
+      await p.locator('.fp-clock-phase').innerText() === '准备专注' && await button(p, '潮汐呼吸').isVisible() &&
+      !await button(p, '开始休息').count() && !await p.locator('.fp-result').count() && !await button(p, '好呀').count())
+  }
   // The sky follows the device clock, so the garden is at its darkest here.
   await p.clock.setSystemTime(new Date(2026, 10, 8, 20, 0, 0))
   let reviewedNight = false

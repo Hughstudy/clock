@@ -85,12 +85,13 @@ export function useCompanionScene(scene: CompanionScene | null | undefined, { st
   const beatsAllowed = ambientAllowed && scene?.phase !== 'focus'
   const mode: ScenePlaybackInput['mode'] = !scene || staticOnly || !visible || recovering || (!allowBeats && !panelOpen) ? 'settle'
     : status === 'paused' || touching || panelOpen ? 'hold' : 'run'
+  const pageTurn = scene?.reading?.stage === 'turn' && status === 'running' ? scene.reading.variant : undefined
   const input = useMemo<ScenePlaybackInput>(() => ({
-    key, progress: scene?.completedProgress ?? 0, mode, still: staticOnly,
+    key, progress: scene?.completedProgress ?? 0, mode, still: staticOnly, pageTurn,
     // Hiding already consumed old cues. A new main-permitted cue arriving on
     // return starts after placement recovery instead of being consumed by it.
     action: active && !recovering ? { id: active.id, kind: active.kind, durationMs } : null,
-  }), [key, scene?.completedProgress, mode, staticOnly, active?.id, active?.kind, durationMs, recovering])
+  }), [key, scene?.completedProgress, mode, staticOnly, pageTurn, active?.id, active?.kind, durationMs, recovering])
 
   // A new session or an interruption starts a fresh local frame interval.
   // Ordinary host progress readings keep the last painted frame's timestamp.

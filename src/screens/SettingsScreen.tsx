@@ -5,6 +5,8 @@ import { useSheetDrag } from '../hooks/useSheetDrag'
 import { useSoundPreview } from '../hooks/useSoundPreview'
 import { useRef, type ReactNode } from 'react'
 
+const isNative = import.meta.env.MODE === 'native'
+
 interface Props {
   form: SettingsForm
   /** False while saved data is shown read-only. */
@@ -36,7 +38,7 @@ export function SettingsScreen({ form, canEdit, onBack, systemNoticeSummary, sys
         <fieldset disabled={!canEdit}>
           <legend className="settings-subhead">默认时长（分钟）</legend>
           <div className="settings-group">
-            {form.fields.map((field) => {
+            {form.fields.filter(field => field.phase === 'focus').map((field) => {
               const id = `duration-${field.phase}`
               const errorId = `${id}-error`
               return (
@@ -88,7 +90,7 @@ export function SettingsScreen({ form, canEdit, onBack, systemNoticeSummary, sys
             })}
           </div>
         </fieldset>
-        <p className="hint">更改从下一段开始生效。专注页调过的时长会沿用到下次。</p>
+        <p className="hint">更改从下一段开始生效。潮汐呼吸每次 1 分钟。</p>
 
         <div className="settings-group">
           <button type="button" className="settings-row settings-action" disabled={!canEdit} onClick={form.restoreDefaults}>
@@ -175,26 +177,38 @@ export function SettingsScreen({ form, canEdit, onBack, systemNoticeSummary, sys
 
         <details className="info settings-info">
           <summary>本机数据说明</summary>
-          <p>
-            记录只保存在当前设备的这个浏览器里。清除网站数据、隐私浏览或浏览器清理可能使记录丢失。
-            添加到主屏幕的应用可能单独保存数据，不会自动同步。
-          </p>
+          {isNative ? (
+            <p>记录只保存在这台 iPhone 的应用里，不会与网页版自动同步。删除应用可能导致记录丢失。空间不足时，系统也可能清理这些数据。</p>
+          ) : (
+            <p>
+              记录只保存在当前设备的这个浏览器里。清除网站数据、隐私浏览或浏览器清理可能使记录丢失。
+              添加到主屏幕的应用可能单独保存数据，不会自动同步。
+            </p>
+          )}
         </details>
 
         <details className="info settings-info">
-          <summary>应用与安装说明</summary>
-          <h3 className="card-title">添加到主屏幕</h3>
-          <p>
-            <strong>iPhone：</strong>用 Safari 打开，点分享，选择“添加到主屏幕”，再点“添加”。
-          </p>
-          <p>
-            <strong>Android：</strong>在 Chrome 中打开 ⋮ 菜单，选择“添加到主屏幕”或“安装应用”。
-          </p>
-          <h3 className="card-title">关于伙伴与素材</h3>
+          <summary>{isNative ? '关于伙伴' : '应用与安装说明'}</summary>
+          {!isNative && (
+            <>
+              <h3 className="card-title">添加到主屏幕</h3>
+              <p>
+                <strong>iPhone：</strong>用 Safari 打开，点分享，选择“添加到主屏幕”，再点“添加”。
+              </p>
+              <p>
+                <strong>Android：</strong>在 Chrome 中打开 ⋮ 菜单，选择“添加到主屏幕”或“安装应用”。
+              </p>
+              <h3 className="card-title">关于伙伴与素材</h3>
+            </>
+          )}
           <p>
             现在的蓝色小伙伴是原创造型原型，正式名称与品牌仍在探索。
-            安装图标等保留的旧 Whale-chan 素材是代码绘制的非商业同人设计，灵感来自社区的 DeepSeek Whale-chan
-            （设计者 ZipZipPipe 和上善无形），未使用第三方同人图片。本应用与 DeepSeek 无隶属或背书关系。
+            {!isNative && (
+              <>
+                安装图标等保留的旧 Whale-chan 素材是代码绘制的非商业同人设计，灵感来自社区的 DeepSeek Whale-chan
+                （设计者 ZipZipPipe 和上善无形），未使用第三方同人图片。本应用与 DeepSeek 无隶属或背书关系。
+              </>
+            )}
           </p>
         </details>
       </div>

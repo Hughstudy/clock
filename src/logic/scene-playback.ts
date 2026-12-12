@@ -1,4 +1,13 @@
 import type { SceneMotionKind } from './scene-motion'
+import type { ReadingSceneView } from './presentation'
+
+/** Each edition takes the same 4.5 seconds to turn a page, on its original timeline. */
+const TURN_MS = 4500
+export function readingTurnWindow(variant: ReadingSceneView['variant']) {
+  return variant === 'hat'
+    ? { start: .35, length: TURN_MS / 60_000 }
+    : { start: .25, length: TURN_MS / 1_500_000 }
+}
 
 export interface ScenePlayback {
   key: string | null
@@ -15,6 +24,7 @@ export interface ScenePlaybackInput {
   progress: number
   mode: 'run' | 'hold' | 'settle'
   action: { id: string; kind: SceneMotionKind; durationMs: number } | null
+  pageTurn?: ReadingSceneView['variant'] | undefined
   /** Motion is off: the hands wait at the last achieved resting pose instead of creeping. */
   still?: boolean | undefined
 }
@@ -47,6 +57,14 @@ export function advanceScenePlayback(previous: ScenePlayback, input: ScenePlayba
   const delta = Number.isFinite(deltaMs) ? Math.max(0, Math.min(deltaMs, 64)) : 0
   let progress = Math.min(target, next.progress + (target - next.progress) * (1 - Math.exp(-delta / 90)))
   if (Math.abs(target - progress) < PROGRESS_SNAP) progress = target
+  if (input.pageTurn && target > next.progress) {
+    // A sub-pixel timer step can span several pixels of a turning page. Travel at the
+    // authored speed between readings, bounded by the host, only during this short arc.
+    const { start, length } = readingTurnWindow(input.pageTurn)
+    if (target > start && next.progress < start + length && target - next.progress <= length / 4) {
+      progress = Math.min(target, Math.max(start, next.progress) + delta * length / TURN_MS)
+    }
+  }
   const activityProgress = activityAt(progress, input)
   const fresh = input.action && input.action.id !== next.actionId
   const acting = fresh ? {

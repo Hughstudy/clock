@@ -61,5 +61,5 @@ export function useFeedback(app: ClockApp, options: { active?: boolean; automati
     persistence: app.saveState, hasError: view.hasError, shownEnding,
   }), [app.snapshot, state.cue, options.completedProgress, input.active, app.saveState, view.hasError, shownEnding])
   // `cue` has its own identity; it is not derived from the screen-reader announcement.
-  return { feedback: state.feedback, view, scene, sceneryEnabled: app.snapshot.settings.sceneVarietyEnabled, cue: state.cue, request, next, dismiss }
+  return { feedback: state.feedback, visible: input.active, view, scene, sceneryEnabled: app.snapshot.settings.sceneVarietyEnabled, cue: state.cue, request, next, dismiss }
 }

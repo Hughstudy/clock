@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BLOCK_HEIGHT, BLOCK_WIDTH, BOAT_FLOAT, BOAT_TRAY, BUBBLE_WAND, PLANT_POT, sampleScenePose, sceneArmPath, simpleGesturePulse, SCENE_CUP_BASE, SCENE_CUP_HANDLE, transformScenePoint, type SceneArm, type ScenePoint } from './scene-pose'
 import { achievedSceneLandmark } from './scene-playback'
 import { blueCompanionSpec } from '../data/blue-companion'
+import { sceneMotionSpec } from '../data/scene-motion'
 import type { SceneId } from './types'
 const ids:SceneId[]=['F1','F2','F3','F4','F5','F6','F7','F8','R1','R2','R3']
 const distance=(a:ScenePoint,b:ScenePoint)=>Math.hypot(a.x-b.x,a.y-b.y)
@@ -356,6 +357,28 @@ describe('sampled scene contact and silhouette',()=>{
     const final=sampleScenePose({id:'R3',status:'ended',progress:0,actionKind:'ending',actionProgress:1})
     expect(final).toEqual(sampleScenePose({id:'R3',status:'ended',progress:0}))
     expect(final.cup).toMatchObject({x:226,y:176,held:0})
-    for(let i=0;i<=85;i++){const f=sampleScenePose({id:'R3',status:'ended',progress:0,actionKind:'ending',actionProgress:i/100});expect(f.contacts.find(c=>c.name==='cup-handle')?.active).toBe(true)}
+    for (const sip of [0,.4,800/1120]) {
+      const frames = Math.round(sceneMotionSpec.endingMs.rest * 60 / 1000)
+      let previous = sampleScenePose({id:'R3',progress:0,actionKind:'beat',actionProgress:sip})
+      let landedInHand = false
+      for (let i = 0; i <= frames; i++) {
+        const f = sampleScenePose({id:'R3',status:'ended',progress:0,actionKind:'ending',actionProgress:i/frames,endingFromActionProgress:sip})
+        const holding = f.contacts.some(c=>c.name==='cup-handle' && c.active)
+        if (distance(f.cup,final.cup) > .001) expect(holding).toBe(true)
+        else if (holding) landedInHand = true
+        if (holding) {
+          const handle = transformScenePoint({x:SCENE_CUP_HANDLE.x*f.cup.scale, y:SCENE_CUP_HANDLE.y*f.cup.scale}, f.cup)
+          expect(distance(f.right.palm,handle)).toBeLessThan(.001)
+        }
+        // The saucer starts at x=211. Arrive from above and keep the base on it after release.
+        if (f.cup.x >= 211) expect(f.cup.y).toBeLessThanOrEqual(final.cup.y)
+        if (!holding) expect(f.cup).toMatchObject({x:226,y:176,angle:0})
+        for (const side of ['left','right'] as const) {
+          expect(distance(f[side].palm,previous[side].palm)).toBeLessThan(3.2)
+        }
+        previous = f
+      }
+      expect(landedInHand).toBe(true)
+    }
   })
 })

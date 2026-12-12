@@ -67,6 +67,7 @@ html:has(.app[data-screen='stats']) { scrollbar-gutter: stable; }
 #ribbon-journal .jl-page-head:has(.jl-head-stamp) { padding-inline-end:58px; }
 #ribbon-journal .jl-page-head .jl-head-stamp { position:absolute; inset-inline-end:0; top:0; width:45px; height:51px; object-fit:contain; transform:rotate(5deg); }
 #ribbon-journal .jl-topline,#ribbon-journal .jl-date { color:var(--muted); font:450 .79rem/1.45 var(--sans); letter-spacing:.04em; }
+#ribbon-journal .jl-thoughts-page .jl-topline { overflow-wrap:anywhere; white-space:pre-wrap; }
 #ribbon-journal .jl-section-title { margin-top:4px!important; color:var(--ink); font:600 1.5rem/1.45 var(--serif); letter-spacing:.045em; }
 #ribbon-journal .jl-date { display:flex; justify-content:space-between; align-items:center; gap:10px; font-variant-numeric:tabular-nums; }
 #ribbon-journal .jl-day-rule { flex:1; height:1px; background:var(--jl-soft-rule); min-width:4px; }

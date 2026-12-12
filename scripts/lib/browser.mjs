@@ -31,8 +31,8 @@ export function holdFocusCard(browser) {
 export async function showFocusTools(page) {
   const dialog = page.getByRole('dialog', { name: '专注工具', exact: true })
   const reopen = page.getByRole('button', { name: '专注工具', exact: true })
-  const start = page.getByRole('button', { name: /^(开始专注|开始休息)$/ })
-  const pause = page.getByRole('button', { name: /^暂停(专注|休息)$/ })
+  const start = page.getByRole('button', { name: '开始专注', exact: true })
+  const pause = page.getByRole('button', { name: /^暂停(专注|引导|休息)$/ })
   const handle = page.locator('.fp-handle')
   await dialog.or(reopen).or(start).or(pause).or(handle).first().waitFor()
   if (await dialog.isVisible()) return dialog

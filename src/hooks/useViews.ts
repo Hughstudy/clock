@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { localClockTime, localDateKey, localHour, localMinutes } from '../adapters/calendar'
 import { spec } from '../data/spec'
+import { rhythm } from '../data/tide'
+import { tideView, type TideView } from '../logic/tide'
 import { nextFocusMinutes, type AppAction } from '../logic/app'
 import { dayHeading, shortDate } from '../logic/calendar'
 import { nightLevel } from '../logic/daylight'
@@ -16,13 +18,12 @@ const MINUTE_MS = 60_000
 
 export interface TimerView {
   sessionId: string | null
+  tide: TideView | null
   /** Capture at editor open. Ticking and unrelated writes leave the guard valid. */
   adjustmentGuard: Omit<Required<Extract<AppAction, { type: 'adjustRemaining' }>>, 'type' | 'remainingMinutes'> | null
   maxRemainingMinutes: number
   /** Whole-minute bounds for a one-off focus length. */
   focusMinutesRange: { min: number; max: number }
-  shortBreakMinutes: number
-  longBreakMinutes: number
   /** What a plain focus start captures: the last one-off choice, else the default. */
   nextFocusMinutes: number
   /** The active session's small step, if one was named. */
@@ -53,12 +54,11 @@ export function useTimerView(snapshot: AppSnapshot, now: number): TimerView {
   const initialDurationMs = timer.session?.initialDurationMs ?? total
   return {
     sessionId: timer.session?.id ?? null,
+    tide: timer.session ? tideView(timer.phase, initialDurationMs, total, remaining, rhythm) : null,
     adjustmentGuard: timer.session ? { sessionId: timer.session.id, generation: snapshot.datasetGeneration,
       expectedTimingRevision: timer.session.timingRevision ?? 0, expectedSchedule: sessionScheduleKey(timer.session) } : null,
     maxRemainingMinutes: timer.session ? maxRemainingMinutes(total - remaining, spec.timer.durationsMinutes[timer.phase].max) : 0,
     focusMinutesRange: spec.timer.durationsMinutes.focus,
-    shortBreakMinutes: settings.durationsMinutes.shortBreak,
-    longBreakMinutes: settings.durationsMinutes.longBreak,
     nextFocusMinutes: next,
     step: timer.session?.step ?? null,
     phase: timer.phase,

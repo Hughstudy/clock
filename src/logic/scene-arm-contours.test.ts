@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { readingTurnWindow } from './scene-playback'
 import { sampleScenePose, type SceneArm, type ScenePoint, type ScenePoseInput } from './scene-pose'
 import type { SceneId } from './types'
 
@@ -54,6 +55,15 @@ function* cases(id: SceneId): Generator<ScenePoseInput> {
   for (let i = 0; i <= 1000; i++) {
     const progress = i/1000
     yield {id,progress,activityProgress:progress}
+    // Authored pages replace the generic F3 sequence. The chapter's turn lasts
+    // just .003 of the session and the ticket only moves in the saved ending.
+    if (id === 'F3') for (const variant of ['hat','chapter','reread'] as const) {
+      const bookmark = variant === 'reread' ? 'next' : 'original'
+      const { start, length } = readingTurnWindow(variant)
+      yield {id, progress: start + length * progress, reading: {variant, bookmark, stage: 'turn'}}
+      if (variant !== 'hat') yield {id, progress: 1, status: 'ended', actionKind: 'ending',
+        actionProgress: progress, reading: {variant, bookmark, stage: 'closed'}}
+    }
   }
   for (const progress of [0,.4,.75,1]) {
     for (const status of ['running','paused','ended'] as const) {
@@ -92,6 +102,11 @@ describe('arm contours through each activity',()=>{
           const root = { x: frame.body.x + shoulderX, y: frame.body.y + 105 }
           const error = Math.hypot(arm.points[0]! - root.x, arm.points[1]! - root.y)
           maxShoulderError = Math.max(maxShoulderError, error)
+          if (input.reading) {
+            const reach = Math.hypot(arm.palm.x - root.x, arm.palm.y - root.y)
+            expect(reach).toBeGreaterThan(24)
+            expect(reach).toBeLessThan(43.5)
+          }
         }
       }
       expect(maxShoulderError).toBeLessThan(.01)
