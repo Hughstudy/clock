@@ -25,12 +25,15 @@ const placements: Record<Place, Placement> = {
 
 const restingArtwork = { __html: restJournalMarkup }
 
-export const SceneRecordBook = memo(function SceneRecordBook({ place, active, onOpen }: {
+const shore: Placement = [31, 220, 42, 'sand-beside-cushion']
+
+export const SceneRecordBook = memo(function SceneRecordBook({ place, active, onOpen, coastal }: {
   place: Place
   active: boolean
   onOpen: () => void
+  coastal?: boolean
 }) {
-  const [x, y, width, support] = placements[place]
+  const [x, y, width, support] = coastal ? shore : placements[place]
   return (
     <div className="scene-book-plane">
       <button type="button" data-scene-book-trigger="" data-book-scene={place} data-book-support={support}

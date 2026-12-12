@@ -247,7 +247,9 @@ export function HomeScreen({ active, view, tideSound, result, linkedThoughts, de
     : `${phaseName} · ${paused ? copy.paused : copy.running}${view.isBreak ? '' : ` · ${focusTarget}`}`
 
   const setting = companion.sceneryEnabled ? sceneSettingFor(scene?.id) : 'plain'
-  const light = useSceneLight(setting === 'plain' ? null : setting, view.night)
+  const light = useSceneLight(tide || setting === 'plain' ? null : setting, view.night)
+  const journal = <SceneRecordBook coastal={!!tide} place={companion.sceneryEnabled ? scene?.id ?? 'ready' : 'plain'}
+    active={active && (!panel || panel === 'tools')} onOpen={onOpenRecords} />
 
   const noteRow = (
     <div key="note" className="fp-note" aria-label="想法与保存状态" data-status-actions
@@ -325,15 +327,14 @@ export function HomeScreen({ active, view, tideSound, result, linkedThoughts, de
             setDeclined(focusResult.sessionId)
             primaryRef.current?.querySelector('button')?.focus({ preventScroll: true })
           }} />}
-        {tide && !panel && active && <TideGuide tide={tide} paused={paused} reducedMotion={reducedMotion} />}
         {spoken && <ShortCompanionMessage voiceRef={voiceBox} text={spoken.text} onRead={target => { setMessage(spoken.text); show('message', target) }} />}
-        <div className="fp-art">
-          <SceneRecordBook place={companion.sceneryEnabled ? scene?.id ?? 'ready' : 'plain'} active={active && (!panel || panel === 'tools')} onOpen={onOpenRecords} />
+        {tide ? <TideGuide key={view.sessionId} tide={tide} paused={paused} active={active} reducedMotion={reducedMotion} journal={journal} /> : <div className="fp-art">
+          {journal}
           <CompanionFeedback feedback={companion.feedback} reducedMotion={reducedMotion} renderCharacter={(presentation, keyboardPat) =>
               <BlueCompanion presentation={presentation} keyboardPat={keyboardPat} cueId={companion.cue?.id} scene={scene}
                 panelOpen={!!panel} sceneryEnabled={companion.sceneryEnabled} night={view.night}
                 focusTime={!ready && !view.isBreak ? { elapsedMs: view.totalMs - view.remainingMs, totalMs: view.initialDurationMs } : undefined} />} />
-        </div>
+        </div>}
         <span aria-hidden="true" className="fp-clock-phase">{ready ? copy.prepareFocus : paused ? copy.paused : tide ? tideCopy.title : isRest ? '休息中' : '专注中'}{!ready && !view.isBreak && ` · ${focusTarget}`}</span>
         <p className="fp-digits" {...(ready ? {} : { role: 'timer', 'aria-label': `${phaseName}还剩${spokenClock(view.remainingMs)}` })}>
           {tide ? digits : <button key={view.sessionId ?? 'preparation'} type="button" className="fp-clock-trigger"

@@ -11,7 +11,7 @@ export function useHeadSpeech(speechRef: RefObject<HTMLElement>, text: string, o
   useLayoutEffect(() => {
     const speech = speechRef.current, scene = speech?.closest<HTMLElement>('.fp-scene')
     if (!speech || !scene) return
-    const art = scene.querySelector<HTMLElement>('.fp-art')
+    const art = scene.querySelector<HTMLElement>('.fp-art, .tide-seat')
     const digits = scene.querySelector<HTMLElement>('.fp-digits')
     const step = scene.querySelector<HTMLElement>('.fp-step')
     const plate = scene.closest('.home')?.querySelector<HTMLElement>('.fp-plate')
@@ -40,7 +40,9 @@ export function useHeadSpeech(speechRef: RefObject<HTMLElement>, text: string, o
       const left = Math.min(width - speech.offsetWidth - inset, Math.max(inset, desiredLeft))
       const top = head.top - box.top - HEAD_GAP - TAIL_HEIGHT - speech.offsetHeight
       speech.style.insetInlineStart = left + 'px'
-      speech.style.insetBlockStart = top + 'px'
+      // Keep the tail attached even if switching the active reader or
+      // wrapping a new quote changes its height before the next resize.
+      speech.style.insetBlockEnd = box.bottom - head.top + HEAD_GAP + TAIL_HEIGHT + 'px'
       speech.style.setProperty('--tail-left', (target - left - 17) + 'px')
       const paragraph = speech.querySelector('p')!
       const twoLines = 2 * parseFloat(getComputedStyle(paragraph).lineHeight)

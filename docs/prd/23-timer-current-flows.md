@@ -163,7 +163,7 @@ X仍保留原结果身份与保存反馈，但不再阻挡下一段调时或开�
 | Y03 | Y，再调息一段 | 潮汐呼吸 | 新建一分钟引导 | 1 |
 | Y04 | Y，直接离开 | 无需计时操作 | 无活动会话 | 0 |
 
-引导按有效计时重复6轮，每轮吸气4秒、呼气6秒，中间不屏息。[海浪声](02-features.md#rule-rest)默认关闭，与到时提示音独立。减少动态时保留阶段文字和秒数。暂停会冻结原段，继续后从同一位置恢复。结束按实际时间归档为休息，保留当次活动和手帐来源，不增加专注统计。
+引导中伙伴在海边静坐。每轮吸气4秒，日轮舒展、海浪涌近，呼气6秒，日轮收拢、浪退去。按有效计时重复6轮，中间不屏息。[海浪声](02-features.md#rule-rest)默认关闭，与到时提示音独立。减少动态时保留阶段文字和秒数。暂停会冻结原段，继续后从同一位置恢复。结束按实际时间归档为休息，保留当次活动和手帐来源，不增加专注统计。
 
 ## 7. 时间选择、默认设置与记忆
 
@@ -278,4 +278,4 @@ X仍保留原结果身份与保存反馈，但不再阻挡下一段调时或开�
 | 其他页结束提示与重复激活 | [TimerEndedBanner](../../src/components/TimerEndedBanner.tsx)、[TimerActionButton](../../src/components/TimerActionButton.tsx)、[useFocusChrome](../../src/hooks/useFocusChrome.ts) |
 | 回归入口 | [专注交互](../../scripts/verify-focus-interactions.mjs)、[精简交互](../../scripts/check-refined-interactions.mjs)、[计时结束](../../scripts/check-timer-notices.mjs)、[交互回归](../../scripts/verify-interaction-regressions.mjs) |
 
-本图描述当前规则和代码路径。[12月2日验证记录](../verification/direct-focus-restart.md)保留当时的下一段直达与旧休息操作证据。12月12日引导另按[T-CORE25—28](07-acceptance.md#t-core25)验收。自动检查、浏览器模拟、真实设备及部署结果分别记录。
+本图描述当前规则和代码路径。[12月2日验证记录](../verification/direct-focus-restart.md)保留当时的下一段直达与旧休息操作证据。12月12日引导另按[T-CORE25—29](07-acceptance.md#t-core25)验收。自动检查、浏览器模拟、真实设备及部署结果分别记录。

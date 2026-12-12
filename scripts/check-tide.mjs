@@ -1,3 +1,44 @@
+// Sample the paused production animations in one browser task. Moving only
+// their playheads avoids depending on the frame rate or changing timer state.
+function inspectBreath(root) {
+  const creature = root.querySelector('[data-scene-part="creature"]')
+  const body = creature.querySelector('[data-part="body"]')
+  const tuft = creature.querySelector('[data-part="tuft"]')
+  const feet = creature.querySelectorAll('[data-part="feet"] path')
+  const hands = creature.querySelectorAll('[data-scene-hand]')
+  const anchors = [body, tuft, ...feet, ...hands]
+  const belly = root.querySelector('.tide-belly')
+  const sun = root.querySelector('.tide-sun')
+  const foam = root.querySelector('.tide-foam')
+  const tracks = root.getAnimations({ subtree: true }).filter(track => track.playState === 'paused')
+  const saved = tracks.map(track => track.currentTime)
+  const sample = ms => {
+    for (const track of tracks) track.currentTime = ms
+    return {
+      pose: anchors.map(node => node.getBoundingClientRect()),
+      belly: -belly.getBoundingClientRect().top,
+      sun: sun.getBoundingClientRect().width,
+      foam: foam.getBoundingClientRect().top,
+    }
+  }
+  try {
+    const frames = [0, 2000, 4000, 7000, 10_000].map(sample)
+    const initial = frames[0].pose
+    const steady = feet.length === 2 && hands.length === 2 && initial.every(rect => rect.width > 0 && rect.height > 0) &&
+      frames.every(frame => frame.pose.every((rect, i) => ['x', 'y', 'width', 'height'].every(key =>
+        Math.abs(rect[key] - initial[i][key]) < 0.001 * initial[0].height)))
+    const cycle = part => {
+      const [low, rising, high, falling, end] = frames.map(frame => frame[part])
+      return low < rising && rising < high && high > falling && falling > end &&
+        Math.abs(end - low) < (high - low) * 0.02
+    }
+    return { steady, sun: cycle('sun'), foam: cycle('foam'), belly: cycle('belly'),
+      travel: (frames[2].belly - frames[0].belly) / initial[0].height }
+  } finally {
+    tracks.forEach((track, index) => { track.currentTime = saved[index] })
+  }
+}
+
 // Drive the production clock, including recovery. The scene and the guide never issue timing commands.
 export async function checkTide(browser, url, check) {
   const page = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true, timezoneId: 'Asia/Singapore' })
@@ -9,8 +50,15 @@ export async function checkTide(browser, url, check) {
   const button = name => page.getByRole('button', { name, exact: true })
   const live = page.locator('p[aria-live]')
   const guide = page.locator('.tide-guide')
-  const phase = guide.locator('strong')
-  const tracks = () => guide.locator('svg').evaluate(svg => svg.getAnimations({ subtree: true }).length)
+  const phase = guide.locator('.tide-cue strong')
+  const tracks = () => guide.evaluate(root => root.getAnimations({ subtree: true }).length)
+  const progress = () => guide.evaluate(async root => {
+    const tracks = root.getAnimations({ subtree: true }).filter(track => track.effect?.target instanceof SVGElement)
+    await Promise.all(tracks.map(track => track.ready))
+    return tracks.map(track => ({ state: track.playState, ms: track.currentTime }))
+  })
+  const frozen = (tracks, elapsed) => tracks.length >= 3 && tracks.every(track =>
+    track.state === 'paused' && Math.abs(track.ms - elapsed) < 250)
   try {
     await page.clock.install({ time: new Date('2026-12-12T12:00:00+08:00') })
     await page.goto(url)
@@ -41,20 +89,42 @@ export async function checkTide(browser, url, check) {
     await button('暂停引导').tap()
     await button('继续引导').waitFor()
     const paused = (await saved()).timer.session
+    const elapsed = 60_000 - paused.remainingMs
+    const tools = page.getByRole('dialog', { name: '专注工具', exact: true })
+    await tools.waitFor()
+    const stopped = await progress()
+    check('Pausing freezes the shore and belly at the saved time while the tools are open', frozen(stopped, elapsed))
+    await page.keyboard.press('Escape')
+    await tools.waitFor({ state: 'hidden' })
+    const breath = await guide.evaluate(inspectBreath)
+    check('The head, body, both hands and feet hold their seated pose throughout a breath', breath.steady)
+    check('The sun and foam advance for four seconds and retreat for six', breath.sun && breath.foam)
+    check('Only a small belly rise follows the breath and returns to rest',
+      breath.belly && breath.travel > 0.001 && breath.travel < 0.05)
     await page.clock.fastForward(90_000)
+    const held = await progress()
+    check('Paused time advances neither the guide nor its animations',
+      frozen(held, elapsed) && held.length === stopped.length && held.every((track, i) => Math.abs(track.ms - stopped[i].ms) < 1) &&
+      (await saved()).timer.session.remainingMs === paused.remainingMs)
     await page.reload()
     await button('继续引导').waitFor()
     const restored = (await saved()).timer.session
     check('Pause and reload preserve the exact guide and remaining time', restored.status === 'paused' &&
       restored.id === id && restored.remainingMs === paused.remainingMs && restored.remainingMs > 0 &&
-      await phase.innerText() === '已暂停')
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.locator('.app[data-reduced-motion="true"]').waitFor()
+      await phase.innerText() === '已暂停' && frozen(await progress(), elapsed))
     await button('继续引导').tap()
     await button('暂停引导').waitFor()
-    check('Reduced motion keeps the resumed phase but stops all wave tracks', await phase.innerText() === '呼气' && !await tracks())
     const deadline = (await saved()).timer.session.deadline
     const seek = async elapsed => page.clock.fastForward(deadline - 60_000 + elapsed - await page.evaluate(() => Date.now()))
+    await seek(7500)
+    const resumed = await progress()
+    const runningMs = 60_000 - (deadline - await page.evaluate(() => Date.now()))
+    check('Resuming the same guide advances the original exhale without restarting the scene',
+      (await saved()).timer.session.id === id && await phase.innerText() === '呼气' && resumed.length >= 3 &&
+      resumed.every(track => track.state === 'running' && track.ms > elapsed && Math.abs(track.ms - runningMs) < 1000))
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.locator('.app[data-reduced-motion="true"]').waitFor()
+    check('Reduced motion keeps the resumed phase but stops every guide animation', await phase.innerText() === '呼气' && !await tracks())
     for (let i = 1; i < 6; i++) {
       await seek(i * 10_000 + 500)
       await live.filter({ hasText: '吸气' }).waitFor()
@@ -62,7 +132,7 @@ export async function checkTide(browser, url, check) {
       await seek(i * 10_000 + 4500)
       await live.filter({ hasText: '呼气' }).waitFor()
       check(`Breath ${i + 1} follows the original schedule without animation or a second timer`,
-        inhale === '吸气' && await phase.innerText() === '呼气' && (await saved()).timer.session.id === id)
+        inhale === '吸气' && await phase.innerText() === '呼气' && !await tracks() && (await saved()).timer.session.id === id)
     }
     await seek(125_000)
     await button('开始专注').waitFor()
